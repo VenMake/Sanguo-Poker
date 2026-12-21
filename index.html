@@ -852,13 +852,16 @@ async function enc(o){
   }
   return 'R'+b64(raw);
 }
-const LIBQ='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js',LIBS='https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';
+const LIBQ=['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js','https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js','https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'],LIBS=['https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js','https://unpkg.com/jsqr@1.4.0/dist/jsQR.js','https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js'];
 const libs={};
-function loadLib(u){return libs[u]||(libs[u]=new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>{delete libs[u];no(new Error('二维码组件加载失败（需要联网）'))};document.head.appendChild(e)}))}
+function loadOne(u){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>{e.remove();no(new Error('load'))};document.head.appendChild(e)})}
+async function loadLib(list){const k=list[0];if(libs[k])return libs[k];
+  return libs[k]=(async()=>{for(const u of list){try{await loadOne(u);return}catch(e){}}delete libs[k];throw new Error('二维码组件加载失败（需要联网，或网络屏蔽了 cdnjs/jsdelivr/unpkg）')})()}
 async function makeQR(text){await loadLib(LIBQ);const q=qrcode(0,'L');q.addData(text);q.make();return q.createDataURL(6,24)}
 function pageBase(){return location.href.split('#')[0]}
 async function scanOpen(i){
-  try{await loadLib(LIBS)}catch(x){NET.err=x.message+'。请改用粘贴回复码。';render();return}
+  let det=null;if(window.BarcodeDetector){try{det=new BarcodeDetector({formats:['qr_code']})}catch(e){det=null}}
+  if(!det){try{await loadLib(LIBS)}catch(x){NET.err=x.message+'。请改用粘贴回复码。';render();return}}
   let stream;
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}})}catch(x){NET.err='无法打开相机（'+(x&&x.name||x)+'）。请在浏览器里允许相机，或改用粘贴回复码。';render();return}
   const d=document.createElement('div');d.id='scan';
@@ -869,9 +872,11 @@ async function scanOpen(i){
   const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
   let stop=false;const close=()=>{stop=true;stream.getTracks().forEach(t=>t.stop());d.remove()};
   d.querySelector('#scanx').onclick=close;
-  const tick=()=>{
+  const tick=async()=>{
     if(stop)return;
-    if(v.videoWidth){
+    if(det&&v.videoWidth){
+      try{const r=await det.detect(v);if(stop)return;if(r.length&&r[0].rawValue&&r[0].rawValue.length>20){close();NET.inVal=r[0].rawValue;hostAccept(i);return}}catch(e){}
+    }else if(v.videoWidth){
       const k=Math.min(1,960/v.videoWidth);cv.width=Math.round(v.videoWidth*k);cv.height=Math.round(v.videoHeight*k);cx.drawImage(v,0,0,cv.width,cv.height);
       const im=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(im.data,im.width,im.height,{inversionAttempts:'attemptBoth'});
       if(r&&r.data&&r.data.length>20){close();NET.inVal=r.data;hostAccept(i);return}
