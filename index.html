@@ -71,6 +71,7 @@ details summary{cursor:pointer;font-family:"Noto Serif SC",serif;font-weight:700
 .fxb.ov{background:radial-gradient(ellipse at center,rgba(90,10,18,.82),rgba(20,4,8,.95))}
 .fxb.ov .fxt{color:#ffd36b;text-shadow:0 0 30px #ff3b30,0 0 60px rgba(255,59,48,.6),0 5px 0 #6b0f14;animation:fxt var(--ms) cubic-bezier(.2,.9,.2,1) both,shake .5s .15s 2}
 .fxb.ov::after{content:"";position:absolute;inset:0;border:6px solid #ffb43a;box-shadow:inset 0 0 70px rgba(255,59,48,.7);animation:fxbg var(--ms) ease both}
+img.qr{display:block;aspect-ratio:1/1;object-fit:contain;margin:8px auto;width:min(100%,360px);height:auto;image-rendering:pixelated;background:#fff;border-radius:6px}
 textarea{width:100%;box-sizing:border-box;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;word-break:break-all}
 @keyframes fxbg{0%{opacity:0}10%{opacity:1}85%{opacity:1}100%{opacity:0}}
 @keyframes fxt{0%{opacity:0;transform:scale(2.2)}16%{opacity:1;transform:scale(1)}85%{opacity:1;transform:scale(1.04)}100%{opacity:0;transform:scale(1.1)}}
@@ -702,12 +703,12 @@ const opt=(v,l,sel)=>`<option value="${v}" ${sel?'selected':''}>${l}</option>`;
 function netPanel(){
   const code=(id,txt)=>`<textarea id="${id}" readonly rows="3" onclick="this.select()">${txt||''}</textarea><button data-a="ncopy" data-v="${id}">复制</button>`;
   let h='<div class="panel form"><h2>联机（朋友用手机加入）</h2>';
-  if(!NET.role)h+=`<div class="row"><button class="main" data-a="nhost">我当房主</button><button data-a="njoin">我要加入朋友的房间</button></div><span class="mute">不用服务器：双方各复制粘贴一次连接码就能直连。房主负责判定规则；对局数据只在你们的手机之间传输。</span>`;
+  if(!NET.role)h+=`<div class="row"><button class="main" data-a="nhost">我当房主</button><button data-a="njoin">我要加入朋友的房间</button></div><span class="mute">不用服务器：面对面可扫二维码，也可以发邀请链接。房主负责判定规则；对局数据只在你们的手机之间传输。</span>`;
   else if(NET.role==='host'){
     h+=`<p class="mute">房主模式：${NET.slots.filter(s=>s.open).length} 位朋友已连接。</p>`;
     NET.slots.forEach((s,i)=>{
       h+=`<div class="panel" style="margin-bottom:8px"><b>朋友 ${i+1}</b> ${s.open?`<span class="ok">已连接：${s.name||'朋友'}</span>`:'<span class="mute">等待连接</span>'}`;
-      if(!s.open)h+=`<p class="mute">① 复制下面的房主码发给朋友。② 朋友回传回复码后，粘贴到下面，点「连接」。</p><div>${s.code?code('ncode'+i,s.code):'<span class="mute">正在生成房主码…</span>'}</div><textarea id="nin" rows="3" placeholder="粘贴朋友的回复码">${NET.inVal||''}</textarea><div class="row"><button class="main" data-a="nconn" data-v="${i}">连接</button></div>`;
+      if(!s.open)h+=`<p class="mute">面对面：① 让朋友用手机相机扫下面的二维码。② 朋友手机出现回复二维码后，点「扫描回复二维码」对准它。<br>不在一起：复制邀请链接发给朋友，朋友回传回复码后粘贴到下面，点「连接」。</p>${s.qr?`<img class="qr" alt="房主二维码" src="${s.qr}">`:(s.qrErr?`<span class="mute">二维码不可用：${s.qrErr}。可以改用邀请链接。</span>`:'')}<div>${s.code?code('ncode'+i,s.code):'<span class="mute">正在生成邀请链接…</span>'}</div><div class="row"><button class="main" data-a="nscan" data-v="${i}">扫描回复二维码</button></div><textarea id="nin" rows="3" placeholder="粘贴朋友的回复码">${NET.inVal||''}</textarea><div class="row"><button class="main" data-a="nconn" data-v="${i}">连接</button></div>`;
       h+='</div>';
     });
     h+=`<div class="row"><button data-a="nadd">再添加一位朋友</button><button data-a="nleave">退出联机</button></div>`;
@@ -716,16 +717,16 @@ function netPanel(){
   }else{
     h+=`<label for="nname">你的名字（最多 8 字）<input id="nname" type="text" maxlength="8" value="${NET.myName||''}" placeholder="例如 小明"></label>`;
     if(NET.status==='connected')h+=`<p class="ok">已连接房主。等待房主开始对局。</p>`;
-    else if(!NET.answer)h+=`<p class="mute">把房主发给你的房主码粘贴到下面，点「生成回复码」。</p><textarea id="nin" rows="3" placeholder="粘贴房主码">${NET.inVal||''}</textarea><div class="row"><button class="main" data-a="ngo">生成回复码</button><button data-a="nleave">返回</button></div>`;
-    else h+=`<p class="mute">把下面的回复码发回给房主。房主连接成功后，这里会显示「已连接」。</p>${code('nans',NET.answer)}<div class="row"><button data-a="nleave">取消</button></div>`;
+    else if(!NET.answer)h+=`<p class="mute">用相机扫房主的二维码或点开邀请链接会自动填好；也可把房主码/链接粘贴到下面，然后点「生成回复码」。</p><textarea id="nin" rows="3" placeholder="粘贴房主码">${NET.inVal||''}</textarea><div class="row"><button class="main" data-a="ngo">生成回复码</button><button data-a="nleave">返回</button></div>`;
+    else h+=`<p class="mute">面对面：让房主点「扫描回复二维码」对准下面的二维码。不在一起：把回复码发回给房主。连接成功后这里会显示「已连接」。</p>${NET.aqr?`<img class="qr" alt="回复二维码" src="${NET.aqr}">`:(NET.aqrErr?`<span class="mute">二维码不可用：${NET.aqrErr}。请改用回复码。</span>`:'')}${code('nans',NET.answer)}<div class="row"><button data-a="nleave">取消</button></div>`;
     if(NET.err)h+=`<p class="dmg">${NET.err}</p>`;
   }
   return h+'</div>';
 }
 function setupHTML(){
-  if(NET.role==='guest')return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.30 联机测试版</span></div>${netPanel()}`;
+  if(NET.role==='guest')return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.31 联机测试版</span></div>${netPanel()}`;
   const nmH=Array.from({length:cfg.n},(_,i)=>{const h=Math.min(cfg.h,cfg.n);return `<label for="nm${i}">${i<h?'真人':'AI'} 座位 ${i+1} 的名字<input id="nm${i}" type="text" maxlength="8" placeholder="${defName(i,h)}" value="${(cfg.names[i]||'').replace(/"/g,'&quot;')}"></label>`}).join('');
-  return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.30 联机测试版</span></div>
+  return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.31 联机测试版</span></div>
   ${netPanel()}
   <div class="panel form"><h2>开局设置</h2>
   <label for="n">总人数<select id="n">${[2,3,4,5,6].map(n=>opt(n,n===2?'2 人（决斗模式）':n+' 人',n===cfg.n)).join('')}</select></label>
@@ -851,8 +852,38 @@ async function enc(o){
   }
   return 'R'+b64(raw);
 }
+const LIBQ='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js',LIBS='https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';
+const libs={};
+function loadLib(u){return libs[u]||(libs[u]=new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>{delete libs[u];no(new Error('二维码组件加载失败（需要联网）'))};document.head.appendChild(e)}))}
+async function makeQR(text){await loadLib(LIBQ);const q=qrcode(0,'L');q.addData(text);q.make();return q.createDataURL(6,24)}
+function pageBase(){return location.href.split('#')[0]}
+async function scanOpen(i){
+  try{await loadLib(LIBS)}catch(x){NET.err=x.message+'。请改用粘贴回复码。';render();return}
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}})}catch(x){NET.err='无法打开相机（'+(x&&x.name||x)+'）。请在浏览器里允许相机，或改用粘贴回复码。';render();return}
+  const d=document.createElement('div');d.id='scan';
+  d.style.cssText='position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;padding:16px;font-size:15px';
+  d.innerHTML='<video playsinline muted autoplay style="max-width:100%;max-height:65%"></video><div>把朋友手机上的回复二维码放进画面</div><button id="scanx" style="padding:10px 28px;font-size:16px">取消</button>';
+  document.body.appendChild(d);
+  const v=d.querySelector('video');v.srcObject=stream;try{await v.play()}catch(e){}
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  let stop=false;const close=()=>{stop=true;stream.getTracks().forEach(t=>t.stop());d.remove()};
+  d.querySelector('#scanx').onclick=close;
+  const tick=()=>{
+    if(stop)return;
+    if(v.videoWidth){
+      const k=Math.min(1,960/v.videoWidth);cv.width=Math.round(v.videoWidth*k);cv.height=Math.round(v.videoHeight*k);cx.drawImage(v,0,0,cv.width,cv.height);
+      const im=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(im.data,im.width,im.height,{inversionAttempts:'attemptBoth'});
+      if(r&&r.data&&r.data.length>20){close();NET.inVal=r.data;hostAccept(i);return}
+    }
+    setTimeout(tick,120);
+  };
+  tick();
+}
 async function dec(str){
-  str=(str||'').replace(/\s+/g,'');if(str.length<20)throw new Error('连接码不完整');
+  str=(str||'').trim();const hj=str.indexOf('#j=');if(hj>=0)str=str.slice(hj+3);
+  try{str=decodeURIComponent(str)}catch(e){}
+  str=str.replace(/\s+/g,'');if(str.length<20)throw new Error('连接码不完整');
   const k=str[0],b=unb64(str.slice(1));
   if(k==='Z'){
     if(!window.DecompressionStream)throw new Error('这个浏览器太旧，无法读取连接码');
@@ -874,7 +905,8 @@ async function hostAdd(){
     dc.onclose=()=>{slot.open=false;if(NET.started&&G)log('【'+(slot.name||'朋友')+' 已断线】');render()};
     dc.onmessage=e=>{try{onHostMsg(slot,JSON.parse(e.data))}catch(x){console.error(x)}};
     await pc.setLocalDescription(await pc.createOffer());await waitIce(pc);
-    slot.code=await enc({t:'offer',sdp:pc.localDescription});render();
+    slot.code=pageBase()+'#j='+await enc({t:'offer',sdp:pc.localDescription});render();
+    makeQR(slot.code).then(u=>{slot.qr=u;render()}).catch(x=>{slot.qrErr=x.message;render()});
   }catch(x){NET.err='无法创建房主码：'+x.message;render()}
 }
 async function hostAccept(i){
@@ -895,13 +927,14 @@ async function guestJoin(){
       dc.onmessage=onGuestMsg;
     };
     await pc.setRemoteDescription(o.sdp);await pc.setLocalDescription(await pc.createAnswer());await waitIce(pc);
-    NET.answer=await enc({t:'answer',sdp:pc.localDescription});NET.err='';NET.inVal='';
+    NET.answer=await enc({t:'answer',sdp:pc.localDescription});NET.err='';NET.inVal='';NET.aqr='';
+    makeQR(NET.answer).then(u=>{NET.aqr=u;render()}).catch(x=>{NET.aqrErr=x.message;render()});
   }catch(x){NET.err='无法加入：'+x.message}
   render();
 }
 function netLeave(){
   try{NET.slots.forEach(s=>{try{s.pc.close()}catch(e){}});if(NET.pc)NET.pc.close()}catch(e){}
-  NET.role=null;NET.started=false;NET.slots=[];NET.answer='';NET.status='';NET.err='';NET.inVal='';NET.dc=null;NET.pc=null;
+  NET.role=null;NET.started=false;NET.slots=[];NET.answer='';NET.aqr='';NET.aqrErr='';NET.status='';NET.err='';NET.inVal='';NET.dc=null;NET.pc=null;
 }
 function netCopy(id){
   const el=document.getElementById(id);if(!el)return;
@@ -1270,10 +1303,12 @@ function doAct(a,v){
   else if(a==='nhost'){NET.role='host';NET.slots=[];NET.err='';hostAdd()}
   else if(a==='nadd')hostAdd();
   else if(a==='nconn')hostAccept(+v);
+  else if(a==='nscan')scanOpen(+v);
   else if(a==='njoin'){NET.role='guest';NET.err='';NET.answer=''}
   else if(a==='ngo')guestJoin();
   else if(a==='ncopy')netCopy(v);
   else if(a==='nleave')netLeave();
 }
+{const m=/#j=(.+)$/.exec(location.hash);if(m){NET.role='guest';NET.inVal=m[1];G=null;screen='setup'}}
 render();
 </script>
