@@ -722,16 +722,16 @@ function netPanel(){
   }else{
     h+=`<label for="nname">你的名字（最多 8 字）<input id="nname" type="text" maxlength="8" value="${NET.myName||''}" placeholder="例如 小明"></label>`;
     if(NET.status==='connected')h+=`<p class="ok">已连接房主。等待房主开始对局。</p>`;
-    else if(!NET.answer)h+=`<p class="mute">用相机扫房主的二维码或点开邀请链接会自动填好；也可把房主码/链接粘贴到下面，然后点「生成回复码」。</p><textarea id="nin" rows="3" placeholder="粘贴房主码">${NET.inVal||''}</textarea><div class="row"><button class="main" data-a="ngo">生成回复码</button><button data-a="nleave">返回</button></div>`;
+    else if(!NET.answer)h+=`<p class="mute">用相机扫房主的二维码或点开邀请链接会自动填好；也可把房主码/链接粘贴到下面，然后点「生成回复码」。</p><textarea id="nin" rows="3" placeholder="粘贴房主码">${NET.inVal||''}</textarea><div class="row"><button class="main" data-a="nscang">打开相机扫描房主二维码</button></div><div class="row"><button data-a="ngo">生成回复码</button><button data-a="nleave">返回</button></div>`;
     else h+=`<p class="mute">面对面：让房主点「扫描回复二维码」对准下面的二维码。不在一起：把回复码发回给房主。连接成功后这里会显示「已连接」。</p>${NET.aqr?`<img class="qr" alt="回复二维码" src="${NET.aqr}">`:(NET.aqrErr?`<span class="mute">二维码不可用：${NET.aqrErr}。请改用回复码。</span>`:'')}${code('nans',NET.answer)}<div class="row"><button data-a="nleave">取消</button></div>`;
     if(NET.err)h+=`<p class="dmg">${NET.err}</p>`;
   }
   return h+'</div>';
 }
 function setupHTML(){
-  if(NET.role==='guest')return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.32 联机测试版</span></div>${netPanel()}`;
+  if(NET.role==='guest')return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.33 联机测试版</span></div>${netPanel()}`;
   const nmH=Array.from({length:cfg.n},(_,i)=>{const h=Math.min(cfg.h,cfg.n);return `<label for="nm${i}">${i<h?'真人':'AI'} 座位 ${i+1} 的名字<input id="nm${i}" type="text" maxlength="8" placeholder="${defName(i,h)}" value="${(cfg.names[i]||'').replace(/"/g,'&quot;')}"></label>`}).join('');
-  return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.32 联机测试版</span></div>
+  return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.33 联机测试版</span></div>
   ${netPanel()}
   <div class="panel form"><h2>开局设置</h2>
   <label for="n">总人数<select id="n">${[2,3,4,5,6].map(n=>opt(n,n===2?'2 人（决斗模式）':n+' 人',n===cfg.n)).join('')}</select></label>
@@ -864,18 +864,18 @@ async function loadLib(list){const k=list[0];if(libs[k])return libs[k];
   return libs[k]=(async()=>{for(const u of list){try{await loadOne(u);return}catch(e){}}delete libs[k];throw new Error('二维码组件加载失败（需要联网，或网络屏蔽了 cdnjs/jsdelivr/unpkg）')})()}
 async function makeQR(text){await loadLib(LIBQ);const q=qrcode(0,'L');q.addData(text);q.make();return q.createDataURL(6,24)}
 function pageBase(){return location.href.split('#')[0]}
-async function scanOpen(i){
+async function scanOpen(i,guest){
   let det=null;if(window.BarcodeDetector){try{det=new BarcodeDetector({formats:['qr_code']})}catch(e){det=null}}
-  if(!det){try{await loadLib(LIBS)}catch(x){NET.err=x.message+'。请改用粘贴回复码。';render();return}}
+  if(!det){try{await loadLib(LIBS)}catch(x){NET.err=x.message+'。请改用粘贴。';render();return}}
   const d=document.createElement('div');d.id='scan';
   d.style.cssText='position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;padding:16px;font-size:15px;overflow:auto';
-  d.innerHTML='<div id="scanbox" style="width:min(100%,420px)"></div><div>把朋友手机上的回复二维码放进画面</div><button id="scanx" style="padding:10px 28px;font-size:16px">取消</button>';
+  d.innerHTML='<div id="scanbox" style="width:min(100%,420px)"></div><div>'+(guest?'把房主手机上的二维码放进画面':'把朋友手机上的回复二维码放进画面')+'</div><button id="scanx" style="padding:10px 28px;font-size:16px">取消</button>';
   document.body.appendChild(d);
   const box=d.querySelector('#scanbox');let stop=false,cleanup=()=>{};
   const close=()=>{if(stop)return;stop=true;try{cleanup()}catch(e){}d.remove()};
-  const got=t=>{if(stop||!t||t.length<20)return;close();NET.inVal=t;hostAccept(i)};
+  const got=t=>{if(stop||!t||t.length<20)return;close();NET.inVal=t;if(guest)guestJoin();else hostAccept(i)};
   d.querySelector('#scanx').onclick=close;
-  const fail=x=>{close();NET.err='无法打开相机（'+((x&&(x.name||x.message))||x)+'）。请在浏览器里允许相机，或改用粘贴回复码。';render()};
+  const fail=x=>{close();NET.err='无法打开相机（'+((x&&(x.name||x.message))||x)+'）。请在浏览器里允许相机，或改用粘贴。';render()};
   if(det){
     let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}})}catch(x){return fail(x)}
     const v=document.createElement('video');v.setAttribute('playsinline','');v.muted=true;v.autoplay=true;v.style.cssText='width:100%;max-height:65vh';box.appendChild(v);v.srcObject=stream;try{await v.play()}catch(e){}
@@ -1313,6 +1313,7 @@ function doAct(a,v){
   else if(a==='nadd')hostAdd();
   else if(a==='nconn')hostAccept(+v);
   else if(a==='nscan')scanOpen(+v);
+  else if(a==='nscang')scanOpen(0,true);
   else if(a==='njoin'){NET.role='guest';NET.err='';NET.answer=''}
   else if(a==='ngo')guestJoin();
   else if(a==='ncopy')netCopy(v);
