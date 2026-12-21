@@ -2,7 +2,12 @@
 <meta name="claude:search" content="猜心三国扑克：单人对战随机 AI 的三国主题猜心扑克网页游戏。支持3至6人局与双人决斗，可同一台手机轮流玩，含红营间谍、明战、谍报战略与大将战四种模式，以及能自己摆牌查看结算的模拟模式。也可叫三国扑克、Guess Mind Three Kingdoms card game。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;600&display=swap">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
+html,body{overscroll-behavior:none}
+
 /* 布局：单列牌桌：状态条 → 对手 → 场上亮牌 → 结算 → 我的手牌 */
 :root{--bg:#e8ecea;--panel:#f7f9f8;--fg:#17262b;--mute:#5b6d72;--line:#c3cecb;--accent:#8a6414;--accent-fg:#fff;--face:#fdfcf8;--red:#b3202e;--black:#161b22;--bad:#b3202e;--good:#1c6e4a}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1d22;--panel:#172a30;--fg:#e6efec;--mute:#92a8ab;--line:#2d474e;--accent:#d9ad52;--accent-fg:#14201f;--face:#f2efe6;--bad:#ff8088;--good:#6fd3a2;color-scheme:dark}}
@@ -724,9 +729,9 @@ function netPanel(){
   return h+'</div>';
 }
 function setupHTML(){
-  if(NET.role==='guest')return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.31 联机测试版</span></div>${netPanel()}`;
+  if(NET.role==='guest')return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.32 联机测试版</span></div>${netPanel()}`;
   const nmH=Array.from({length:cfg.n},(_,i)=>{const h=Math.min(cfg.h,cfg.n);return `<label for="nm${i}">${i<h?'真人':'AI'} 座位 ${i+1} 的名字<input id="nm${i}" type="text" maxlength="8" placeholder="${defName(i,h)}" value="${(cfg.names[i]||'').replace(/"/g,'&quot;')}"></label>`}).join('');
-  return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.31 联机测试版</span></div>
+  return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.32 联机测试版</span></div>
   ${netPanel()}
   <div class="panel form"><h2>开局设置</h2>
   <label for="n">总人数<select id="n">${[2,3,4,5,6].map(n=>opt(n,n===2?'2 人（决斗模式）':n+' 人',n===cfg.n)).join('')}</select></label>
@@ -852,7 +857,7 @@ async function enc(o){
   }
   return 'R'+b64(raw);
 }
-const LIBQ=['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js','https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js','https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'],LIBS=['https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js','https://unpkg.com/jsqr@1.4.0/dist/jsQR.js','https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js'];
+const LIBQ=['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js','https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js','https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'],LIBS=['https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.9/html5-qrcode.min.js','https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js','https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'];
 const libs={};
 function loadOne(u){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>{e.remove();no(new Error('load'))};document.head.appendChild(e)})}
 async function loadLib(list){const k=list[0];if(libs[k])return libs[k];
@@ -862,28 +867,27 @@ function pageBase(){return location.href.split('#')[0]}
 async function scanOpen(i){
   let det=null;if(window.BarcodeDetector){try{det=new BarcodeDetector({formats:['qr_code']})}catch(e){det=null}}
   if(!det){try{await loadLib(LIBS)}catch(x){NET.err=x.message+'。请改用粘贴回复码。';render();return}}
-  let stream;
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}})}catch(x){NET.err='无法打开相机（'+(x&&x.name||x)+'）。请在浏览器里允许相机，或改用粘贴回复码。';render();return}
   const d=document.createElement('div');d.id='scan';
-  d.style.cssText='position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;padding:16px;font-size:15px';
-  d.innerHTML='<video playsinline muted autoplay style="max-width:100%;max-height:65%"></video><div>把朋友手机上的回复二维码放进画面</div><button id="scanx" style="padding:10px 28px;font-size:16px">取消</button>';
+  d.style.cssText='position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;padding:16px;font-size:15px;overflow:auto';
+  d.innerHTML='<div id="scanbox" style="width:min(100%,420px)"></div><div>把朋友手机上的回复二维码放进画面</div><button id="scanx" style="padding:10px 28px;font-size:16px">取消</button>';
   document.body.appendChild(d);
-  const v=d.querySelector('video');v.srcObject=stream;try{await v.play()}catch(e){}
-  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
-  let stop=false;const close=()=>{stop=true;stream.getTracks().forEach(t=>t.stop());d.remove()};
+  const box=d.querySelector('#scanbox');let stop=false,cleanup=()=>{};
+  const close=()=>{if(stop)return;stop=true;try{cleanup()}catch(e){}d.remove()};
+  const got=t=>{if(stop||!t||t.length<20)return;close();NET.inVal=t;hostAccept(i)};
   d.querySelector('#scanx').onclick=close;
-  const tick=async()=>{
-    if(stop)return;
-    if(det&&v.videoWidth){
-      try{const r=await det.detect(v);if(stop)return;if(r.length&&r[0].rawValue&&r[0].rawValue.length>20){close();NET.inVal=r[0].rawValue;hostAccept(i);return}}catch(e){}
-    }else if(v.videoWidth){
-      const k=Math.min(1,960/v.videoWidth);cv.width=Math.round(v.videoWidth*k);cv.height=Math.round(v.videoHeight*k);cx.drawImage(v,0,0,cv.width,cv.height);
-      const im=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(im.data,im.width,im.height,{inversionAttempts:'attemptBoth'});
-      if(r&&r.data&&r.data.length>20){close();NET.inVal=r.data;hostAccept(i);return}
-    }
-    setTimeout(tick,120);
-  };
-  tick();
+  const fail=x=>{close();NET.err='无法打开相机（'+((x&&(x.name||x.message))||x)+'）。请在浏览器里允许相机，或改用粘贴回复码。';render()};
+  if(det){
+    let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}})}catch(x){return fail(x)}
+    const v=document.createElement('video');v.setAttribute('playsinline','');v.muted=true;v.autoplay=true;v.style.cssText='width:100%;max-height:65vh';box.appendChild(v);v.srcObject=stream;try{await v.play()}catch(e){}
+    cleanup=()=>stream.getTracks().forEach(t=>t.stop());
+    const tick=async()=>{if(stop)return;if(v.videoWidth){try{const r=await det.detect(v);if(r.length)return got(r[0].rawValue)}catch(e){}}setTimeout(tick,150)};tick();
+  }else{
+    try{
+      const h=new Html5Qrcode('scanbox');
+      cleanup=()=>{h.stop().then(()=>h.clear()).catch(()=>{})};
+      await h.start({facingMode:'environment'},{fps:10,qrbox:undefined},t=>got(t),()=>{});
+    }catch(x){fail(x)}
+  }
 }
 async function dec(str){
   str=(str||'').trim();const hj=str.indexOf('#j=');if(hj>=0)str=str.slice(hj+3);
@@ -1313,6 +1317,36 @@ function doAct(a,v){
   else if(a==='ngo')guestJoin();
   else if(a==='ncopy')netCopy(v);
   else if(a==='nleave')netLeave();
+}
+
+/* ===== 全屏 / 防误触 ===== */
+{
+  const de=document.documentElement,fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+  const canFs=!!(de.requestFullscreen||de.webkitRequestFullscreen);
+  let wl=null,wantWl=false;
+  const getWl=async()=>{try{if(wantWl&&navigator.wakeLock&&document.visibilityState==='visible'&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){wl=null}};
+  document.addEventListener('visibilitychange',getWl);
+  const b=document.createElement('button');b.id='fsbtn';
+  b.style.cssText='position:fixed;right:max(8px,env(safe-area-inset-right,0px));bottom:max(8px,env(safe-area-inset-bottom,0px));z-index:50;padding:8px 12px;font-size:13px;opacity:.85;border-radius:18px';
+  const tip=document.createElement('div');tip.id='fstip';tip.hidden=true;
+  tip.style.cssText='position:fixed;left:12px;right:12px;bottom:56px;z-index:51;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px';
+  const sync=()=>{b.textContent=fsEl()?'退出全屏':'全屏';};
+  b.onclick=async()=>{
+    tip.hidden=true;
+    if(fsEl()){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}wantWl=false;try{wl&&wl.release()}catch(e){}return}
+    if(canFs){
+      try{await (de.requestFullscreen||de.webkitRequestFullscreen).call(de,{navigationUI:'hide'});wantWl=true;getWl();
+        try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(()=>{})}catch(e){}}catch(e){}
+    }else{
+      wantWl=true;getWl();
+      tip.innerHTML='这个浏览器（iPhone 的 Safari 等）不支持网页全屏。请点浏览器的「分享」→「添加到主屏幕」，之后从主屏幕图标打开，就是无地址栏的全屏模式。<br><button id="fstipx" style="margin-top:8px">知道了</button>';
+      tip.hidden=false;tip.querySelector('#fstipx').onclick=()=>{tip.hidden=true};
+    }
+    sync();
+  };
+  document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);
+  sync();document.body.appendChild(b);document.body.appendChild(tip);
+  window.addEventListener('beforeunload',e=>{if(typeof G!=='undefined'&&G&&!G.over&&(G.phase||'')){e.preventDefault();e.returnValue='';return ''}});
 }
 {const m=/#j=(.+)$/.exec(location.hash);if(m){NET.role='guest';NET.inVal=m[1];G=null;screen='setup'}}
 render();
