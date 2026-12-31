@@ -305,7 +305,7 @@ const KEY='sgk-v25';
 let G=null, screen='setup', view={sel:null,suit:null,confirmNew:false,g:{g:null,d:null},ros:[],fx:[]};
 const NET={role:null,started:false,seat:0,slots:[],fx:[],inVal:'',myName:'',answer:'',dc:null,pc:null,status:'',err:'',vk:''};
 const FXQ=[];let ACT=null;
-let cfg={n:4,h:1,hp:5,mode:'spy',openN:7,spyN:3,sound:true,names:[],troops:false,firstN:3,capN:7,genHp:1,team:false,ally:false,tmc:0,rg:false,rgN:1,rgG:5};
+let cfg={n:4,h:1,hp:5,mode:'spy',openN:7,spyN:3,sound:true,names:[],troops:false,firstN:3,capN:7,genHp:1,team:false,ally:false,tmc:0,rg:0,rs:false,rgN:1,rgG:5};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s){cfg=Object.assign(cfg,s.cfg||{});G=s.G||null;if(G)screen='game'}}catch(e){}
 const save=()=>{if(NET.role==='guest')return;try{localStorage.setItem(KEY,JSON.stringify({cfg,G}))}catch(e){}};
 let ac=null;
@@ -426,7 +426,7 @@ function deal(){
 }
 function start(){
   const h=Math.min(cfg.h,cfg.n);
-  G={n:cfg.n,h,mode:cfg.mode,gen:false,teams:!!(cfg.team&&(cfg.n===4||cfg.n===6)),nt:cfg.team?(cfg.n===4?2:cfg.n===6?3:0):0,allyOn:!!(cfg.team&&cfg.n===6&&cfg.ally),ally:null,tmap:(cfg.team&&TMAPS[cfg.n])?TMAPS[cfg.n][cfg.tmc||0]:null,regen:cfg.rg?(cfg.mode==='general'?cfg.rgG:cfg.rgN):0,sig:{},firstN:cfg.firstN||3,capN:7,gMax:cfg.mode==='general'?(cfg.genHp||1):1,openN:cfg.openN,stage:1,round:1,strong:NONE,leader:null,log:[],disc:[],over:null,
+  G={n:cfg.n,h,mode:cfg.mode,gen:false,teams:!!(cfg.team&&(cfg.n===4||cfg.n===6)),nt:cfg.team?(cfg.n===4?2:cfg.n===6?3:0):0,allyOn:!!(cfg.team&&cfg.n===6&&cfg.ally),ally:null,tmap:(cfg.team&&TMAPS[cfg.n])?TMAPS[cfg.n][cfg.tmc||0]:null,rgm:cfg.rg|0,rescue:!!(cfg.mode==='general'&&cfg.rs),regen:(cfg.rg||(cfg.mode==='general'&&cfg.rs))?(cfg.mode==='general'?cfg.rgG:cfg.rgN):0,sig:{},firstN:cfg.firstN||3,capN:7,gMax:cfg.mode==='general'?(cfg.genHp||1):1,openN:cfg.openN,stage:1,round:1,strong:NONE,leader:null,log:[],disc:[],over:null,
     phase:'pick',plays:[],result:null,queue:[],pass:false,suitQueue:[],revealed:false,spyN:cfg.spyN,intel:{},spyLog:[]};
   G.maxHp=cfg.hp*2;const nm=seatNames(G.n,h,cfg.names);
   G.players=Array.from({length:G.n},(_,i)=>({id:i,name:nm[i],hp:cfg.mode==='general'?1:cfg.hp,hand:[],spy:cfg.mode==='strat'?cfg.spyN:0}));
@@ -435,11 +435,21 @@ function start(){
   pushFx({t:'开战',s:(G.teams?(NT()===3?'2 对 2 对 2 组队 · ':'2 对 2 组队 · '):G.n+' 人鏖战 · ')+(cfg.mode==='general'?'大将战':'第 1 阶段'),cls:'war',snd:'war',ms:2200,block:true});
   if(G.mode==='general')gInit();else{deal();newRound()}
 }
+function disadv(){
+  const A=alive();if(G.gen&&A.every(p=>p.gMax<=1))return [];
+  const v=p=>G.gen?p.gHp:p.hp;
+  const low=L=>{const mn=Math.min(...L.map(v)),mx=Math.max(...L.map(v));return mn===mx?L:L.filter(p=>v(p)===mn)};
+  if(!G.teams)return low(A);
+  const E=Object.values(effTeams()),ones=E.filter(t=>t.length===1),twos=E.filter(t=>t.length===2);
+  if(E.length===3&&ones.length>=1&&twos.length>=1)return [].concat(...ones);
+  if(E.length===2&&ones.length===1&&twos.length===1)return ones[0];
+  return low(A);
+}
 function regen(done){
-  if(!G.regen||done%G.regen)return;
-  const m=[];
-  alive().forEach(p=>{if(G.gen){if(p.gHp<p.gMax){p.gHp++;m.push(p.name)}}else if(p.hp<G.maxHp){p.hp++;m.push(p.name)}});
-  log('【恢复】第 '+done+' 阶段结束，'+(G.gen?'大将血量':cfg.troops?'兵力':'HP')+'恢复：'+(m.length?m.join('、')+(G.gen?' 各 1 点':cfg.troops?' 各 +1000':' 各 +1'):'无人需要恢复')+'。');
+  if(!G.rgm||!G.regen||done%G.regen)return;
+  const m=[],tg=G.rgm===2?disadv():alive();
+  tg.forEach(p=>{if(G.gen){if(p.gHp<p.gMax){p.gHp++;m.push(p.name)}}else if(p.hp<G.maxHp){p.hp++;m.push(p.name)}});
+  log('【'+(G.rgm===2?'劣势恢复':'定期恢复')+'】第 '+done+' 阶段结束，'+(G.gen?'大将血量':cfg.troops?'兵力':'HP')+'恢复：'+(m.length?m.join('、')+(G.gen?' 各 1 点':cfg.troops?' 各 +1000':' 各 +1'):'无人需要恢复')+'。');
 }
 function newRound(){
   if(G.teams){allyCheck();if(allyEligible())return startAlly()}
@@ -781,10 +791,11 @@ function gBeginStage(){
 function gEndStage(){
   const A=alive(),sw=[],msg=[];
   G.players.forEach(p=>{p.recruit=[]});
+  const resc=G.rescue&&G.regen&&G.stage%G.regen===0?disadv().map(p=>p.id):[];
   A.forEach(p=>{
-    const k=p.hand.length;
+    const k=p.hand.length,ex=resc.includes(p.id)?1:0;
     if(k>=7){if(p.id<G.h)sw.push(p.id)}
-    else{const got=gDraw(p,k===1?2:1);p.recruit=got.map(c=>c.u);msg.push(p.name+' 登用 '+got.length+' 名在野武将')}
+    else{const got=gDraw(p,Math.min(7-k,(k===1?2:1)+ex));p.recruit=got.map(c=>c.u);msg.push(p.name+' 登用 '+got.length+' 名在野武将'+(ex?'（含劣势救援）':''))}
   });
   G.nextN=Math.min(G.capN||7,Math.max(3,Math.min(...A.map(p=>p.hand.length))));
   log(`【第${G.stage}阶段结束】`+msg.join('；')+(sw.length?'；满 7 张的真人玩家可换将':'')+`｜补牌后最少手牌 ${Math.min(...A.map(p=>p.hand.length))} 张，下阶段 ${G.nextN} 回合`);
@@ -929,7 +940,7 @@ const RULES=`<ul>
 <li>双将杀：本回合没有强势或霸王花色，且只要不是「两队时有一队只剩 1 人」「三队时有两队各只剩 1 人」，同队两人出点数相同的牌（鬼牌也算对子）则该队获胜，其他队每人扣 1 HP（大将战：其他队出战牌阵亡）。多队都出对子比点数，最大者胜，并列则整回合平局。非大将战：只有赢方对子里的花色可成为下回合强势（出现牌数唯一最多者），并列则没有，且无人先亮牌。大将战：不产生强势；对手任一出战牌是大将则双将杀无效；大将、副将都不能组成己方对子；成功后两张对子牌放回在野，两人各先抽 1 张新牌再放回。</li>
 <li>暗号：同队可每回合发一次固定暗号（联机或队友是 AI 时可用，同机轮流不可用）。</li>
 <li>临时结盟（仅 6 人组队，开局可开关）：两队都只剩 1 人、第三队还有 2 人时，两位孤军回合开始前秘密选择同意或不同意，只公布「成立」或「没成立」；没成立时同一阶段不再问。成立后到本阶段结束（大将战：到下一次可重选副将的阶段前）按同一队处理，第三队每人立刻获得补偿（普通模式 +1 HP，不超上限；大将战：大将受伤则回复 1 点，否则抽 1 张在野牌，手牌满 7 张则可换将）。盟友死亡或第三队被淘汰，同盟立刻解除，之后两人仍互相对战。</li>
-<li>定期恢复（可选）：每隔设定的阶段数，阶段结束时幸存玩家 HP +1（兵力 +1000，不超过 HP 上限）；大将战则大将恢复 1 点血，满血无恢复。</li>
+<li>定期恢复（可选）：每隔设定的阶段数，阶段结束时幸存玩家 HP +1（兵力 +1000，不超过 HP 上限）；大将战则大将恢复 1 点血，满血无恢复。可选「只恢复劣势玩家」：个人战为血最少者（全相同则全员）；组队时全员健在恢复血最少者，一队 2 人另一队 1 人则只恢复 1 人队，三队 2/1/1 恢复两个 1 人队，三队各 1 人同个人战。大将战另有「劣势救援」：同样对象在补牌时多抽 1 张在野牌。大将初始血量为 1 点时两者都不生效。</li>
 <li>显示选项：可把 HP 显示成兵力（1 HP = 1000 兵力），只改显示。</li></ul>`;
 const opt=(v,l,sel)=>`<option value="${v}" ${sel?'selected':''}>${l}</option>`;
 function netPanel(){
@@ -971,8 +982,9 @@ function setupHTML(){
   ${cfg.mode==='strat'?`<label for="sp">谍报战略模式：每阶段每人谍报次数（1–10）<input id="sp" type="number" min="1" max="10" value="${cfg.spyN}"></label>`:''}
   ${cfg.mode==='general'?`<p class="mute">大将战：无 HP、无强势弱势花色；每人 7 张，输家的牌阵亡，大将阵亡即淘汰。</p><label for="fn">先锋战回合数（3–7）<input id="fn" type="number" min="3" max="7" value="${cfg.firstN}"><span class="mute">第 1 阶段打几回合；之后每阶段回合数 = 补牌后全场最少手牌数（不少于 3）。</span></label><label for="gh">大将血量<select id="gh">${opt('1','1 血（默认）：大将输了立刻阵亡',cfg.genHp===1)}${opt('2','2 血：第一次输变「负伤」，再输阵亡',cfg.genHp===2)}${opt('3','3 血：依次「轻伤」「重伤」，再输阵亡',cfg.genHp===3)}</select><span class="mute">2 血以上附加：同回合大将遇大将输了扣 2 血；其余输了扣 1 血。</span></label>`:`<label for="tr">血量显示<select id="tr">${opt('0','HP',!cfg.troops)}${opt('1','兵力（1 HP = 1000 兵力，只改显示）',!!cfg.troops)}</select></label>`}
   <label for="snd">音效（点牌、确认、开战与结束；同机轮流时换人提示音）<select id="snd">${opt('1','开',cfg.sound!==false)}${opt('0','关',cfg.sound===false)}</select></label>
-  <label for="rg">定期恢复<select id="rg">${opt('0','关',!cfg.rg)}${opt('1','开',!!cfg.rg)}</select></label>
-  ${cfg.rg?(cfg.mode==='general'?`<label for="rgg">每几个阶段结束后，幸存玩家的大将恢复 1 血（3–10，满血则无恢复）<input id="rgg" type="number" min="3" max="10" value="${cfg.rgG}"></label>`:`<label for="rn">每几个阶段结束后，幸存玩家 HP +1（兵力 +1000；1–5，不超过 HP 上限）<input id="rn" type="number" min="1" max="5" value="${cfg.rgN}"></label>`):''}
+  <label for="rg">定期恢复<select id="rg">${opt('0','关',!cfg.rg)}${opt('1','全员恢复',cfg.rg==1)}${opt('2','只恢复劣势玩家',cfg.rg==2)}</select></label>
+  ${cfg.mode==='general'?`<label for="rs">劣势救援（周期同定期恢复）<select id="rs">${opt('0','关',!cfg.rs)}${opt('1','开：劣势玩家该阶段多抽 1 张在野牌',!!cfg.rs)}</select></label>`:''}
+  ${(cfg.mode==='general'?(cfg.rg||cfg.rs):cfg.rg)?(cfg.mode==='general'?`<label for="rgg">周期：每几个阶段结束后触发（3–10）。恢复为大将恢复 1 血，满血无恢复；大将初始血量为 1 点时，劣势恢复与劣势救援都不生效<input id="rgg" type="number" min="3" max="10" value="${cfg.rgG}"></label>`:`<label for="rn">每几个阶段结束后，幸存玩家 HP +1（兵力 +1000；1–5，不超过 HP 上限）<input id="rn" type="number" min="1" max="5" value="${cfg.rgN}"></label>`):''}
   ${cfg.mode==='general'?'':`<label for="hp">初始 HP（1–50）<input id="hp" type="number" min="1" max="50" value="${cfg.hp}"><span class="mute">回复 HP 的上限是初始 HP 的两倍。</span></label>`}
   <h3>玩家与 AI 名字（留空用默认名）</h3>${nmH}
   <button class="main" data-a="start">发牌开局</button>
@@ -1452,12 +1464,12 @@ function readSetup(){
   const g=id=>document.getElementById(id), n=+g('n').value, names=[];
   const gv=(id,d)=>{const e=g(id);return e?e.value:d};
   for(let i=0;i<6;i++){const e=g('nm'+i);names[i]=e?e.value:(cfg.names[i]||'')}
-  return{n,h:+g('h').value,mode:g('mode').value,openN:Math.min(9,Math.max(0,parseInt(gv('on',cfg.openN))||0)),sound:g('snd').value==='1',spyN:Math.min(10,Math.max(1,parseInt(gv('sp',cfg.spyN))||3)),hp:Math.min(50,Math.max(1,parseInt(gv('hp',cfg.hp))||5)),troops:gv('tr',cfg.troops?'1':'0')==='1',firstN:Math.min(7,Math.max(3,parseInt(gv('fn',cfg.firstN))||3)),capN:7,genHp:Math.min(3,Math.max(1,parseInt(gv('gh',cfg.genHp))||1)),team:gv('tm',cfg.team?'1':'0')==='1'&&(n===4||n===6),ally:gv('al',cfg.ally?'1':'0')==='1',tmc:+gv('tc',cfg.tmc||0)||0,rg:gv('rg',cfg.rg?'1':'0')==='1',rgN:Math.min(5,Math.max(1,parseInt(gv('rn',cfg.rgN))||1)),rgG:Math.min(10,Math.max(3,parseInt(gv('rgg',cfg.rgG))||5)),names};
+  return{n,h:+g('h').value,mode:g('mode').value,openN:Math.min(9,Math.max(0,parseInt(gv('on',cfg.openN))||0)),sound:g('snd').value==='1',spyN:Math.min(10,Math.max(1,parseInt(gv('sp',cfg.spyN))||3)),hp:Math.min(50,Math.max(1,parseInt(gv('hp',cfg.hp))||5)),troops:gv('tr',cfg.troops?'1':'0')==='1',firstN:Math.min(7,Math.max(3,parseInt(gv('fn',cfg.firstN))||3)),capN:7,genHp:Math.min(3,Math.max(1,parseInt(gv('gh',cfg.genHp))||1)),team:gv('tm',cfg.team?'1':'0')==='1'&&(n===4||n===6),ally:gv('al',cfg.ally?'1':'0')==='1',tmc:+gv('tc',cfg.tmc||0)||0,rg:+gv('rg',cfg.rg||0)||0,rs:gv('rs',cfg.rs?'1':'0')==='1',rgN:Math.min(5,Math.max(1,parseInt(gv('rn',cfg.rgN))||1)),rgG:Math.min(10,Math.max(3,parseInt(gv('rgg',cfg.rgG))||5)),names};
 }
 document.addEventListener('change',e=>{
   if(screen==='setup'&&document.getElementById('n')){
     cfg=readSetup();save();
-    if(e.target.id==='n'||e.target.id==='h'||e.target.id==='mode'||e.target.id==='tm'||e.target.id==='rg')render();
+    if(e.target.id==='n'||e.target.id==='h'||e.target.id==='mode'||e.target.id==='tm'||e.target.id==='rg'||e.target.id==='rs')render();
     return;
   }
   const eb=e.target.closest('[data-b]');
