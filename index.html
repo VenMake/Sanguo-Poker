@@ -76,6 +76,7 @@ details summary{cursor:pointer;font-family:"Noto Serif SC",serif;font-weight:700
 .fxb.ov{background:radial-gradient(ellipse at center,rgba(90,10,18,.82),rgba(20,4,8,.95))}
 .fxb.ov .fxt{color:#ffd36b;text-shadow:0 0 30px #ff3b30,0 0 60px rgba(255,59,48,.6),0 5px 0 #6b0f14;animation:fxt var(--ms) cubic-bezier(.2,.9,.2,1) both,shake .5s .15s 2}
 .fxb.ov::after{content:"";position:absolute;inset:0;border:6px solid #ffb43a;box-shadow:inset 0 0 70px rgba(255,59,48,.7);animation:fxbg var(--ms) ease both}
+.tm{font-size:12px;padding:1px 7px;border-radius:10px;border:1px solid var(--line);margin-left:4px;font-weight:400}.tm0{color:var(--accent)}.tm1{color:var(--good)}.tm2{color:var(--bad)}
 img.qr{display:block;aspect-ratio:1/1;object-fit:contain;margin:8px auto;width:min(100%,360px);height:auto;image-rendering:pixelated;background:#fff;border-radius:6px}
 textarea{width:100%;box-sizing:border-box;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;word-break:break-all}
 @keyframes fxbg{0%{opacity:0}10%{opacity:1}85%{opacity:1}100%{opacity:0}}
@@ -112,7 +113,7 @@ const NONE={type:'none',suits:[]};
 /* plays: [{id,card,suit}]  suit=鬼牌所选花色 */
 function resolveMulti(plays,strong,opt){
   opt=Object.assign({singleSuitDamage:1},opt);
-  const jokers=plays.filter(p=>p.card.joker), dbl=jokers.length===2;
+  const jokers=plays.filter(p=>p.card.joker), dbl=jokers.length===2&&!opt.noDbl;
   const rest=dbl?plays.filter(p=>!p.card.joker):plays;
   const dmg={}, notes=[]; let winners=[], next=NONE, draw=false;
   if(dbl){jokers.forEach(p=>dmg[p.id]=1);notes.push('双鬼相遇：两名鬼牌玩家各扣 1 HP，退出本回合结算。');}
@@ -147,9 +148,9 @@ function resolveMulti(plays,strong,opt){
       winners=side.map(p=>p.id);
       const ws=[...new Set(side.map(p=>p.suit))];
       if(ws.length===1)next={type:'overlord',suits:ws};
-      else if(ws.length===2){ // 胜方有两种花色：人数多的成为一般强势，人数相同则无
+      else if(ws.length===2){ // 胜方有两种花色：人数多的成为强势，人数相同则无
         const cnt=ws.map(s=>side.filter(p=>p.suit===s).length);
-        if(cnt[0]!==cnt[1]){const w=cnt[0]>cnt[1]?ws[0]:ws[1];next={type:'normal',suits:[w]};notes.push('胜方两种花色比人数：'+SYM[w]+' 人数较多，成为下回合一般强势。');}
+        if(cnt[0]!==cnt[1]){const w=cnt[0]>cnt[1]?ws[0]:ws[1];next={type:'normal',suits:[w]};notes.push('胜方两种花色比人数：'+SYM[w]+' 人数较多，成为下回合强势。');}
         else notes.push('胜方两种花色人数相同：下回合没有强势花色。');
       }
     }
@@ -188,6 +189,53 @@ function resolveMulti(plays,strong,opt){
     }
   }
   return {winners,damage:dmg,heal,next,draw,notes};
+}
+/* ===== 组队（2 对 2 / 2 对 2 对 2）：同伴护航 + 双将杀 ===== */
+const sameRank=(a,b)=>!!((a.joker&&b.joker)||(!a.joker&&!b.joker&&a.rank===b.rank));
+const TEAMN=['魏队','蜀队','吴队'];
+/* teamOf(id)→队伍编号。plays 只含存活者。
+   opt.gen：大将战文案；opt.isGen(play)：该牌是其主人的大将（阻止对手的双将杀）；
+   opt.isOwn(play)：该牌是其主人的大将或副将（不能参与自己队的双将杀）。 */
+function resolveTeam(plays,strong,opt,teamOf){
+  opt=opt||{};
+  const ids=[...new Set(plays.map(p=>teamOf(p.id)))].sort((a,b)=>a-b);
+  const T=ids.map(t=>plays.filter(p=>teamOf(p.id)===t));
+  const cnt=T.map(x=>x.length),ones=cnt.filter(c=>c===1).length;
+  /* 生效条件：两队时任何一队只剩 1 人则不生效；三队时有两队各剩 1 人则不生效 */
+  const on=ids.length===2?ones===0:ids.length===3?ones<2:false;
+  if(on&&strong.type==='none'){
+    const valid=T.map((x,k)=>x.length===2&&sameRank(x[0].card,x[1].card)
+      &&!(opt.isOwn&&(opt.isOwn(x[0])||opt.isOwn(x[1])))
+      &&!(opt.isGen&&T.some((y,m)=>m!==k&&y.some(opt.isGen))));
+    const cand=valid.map((v,k)=>v?k:-1).filter(k=>k>=0);
+    if(cand.length){
+      const notes=[];let w;
+      if(cand.length>1){
+        const top=topOf(cand.map(k=>({id:k,card:T[k][0].card})));
+        if(top.length>1)return{winners:[],damage:{},heal:{},next:NONE,draw:true,pairKill:null,guard:null,notes:['多队都出对子，最大的对子点数相同：平局。']};
+        w=top[0].id;notes.push('多队都出对子：比对子点数，'+(opt.teamName?opt.teamName(ids[w]):TEAMN[ids[w]])+'的对子最大。');
+      }else{w=cand[0];notes.push((opt.teamName?opt.teamName(ids[w]):TEAMN[ids[w]])+'打出对子“双将杀”，无视花色规矩获胜。')}
+      const dmg={};
+      T.forEach((x,k)=>{if(k!==w)x.forEach(p=>dmg[p.id]=1)});
+      notes.push(opt.gen?'其他队伍的出战牌都阵亡。':'其他队伍每人扣 1 HP。');
+      const c2={};plays.forEach(p=>{if(p.suit)c2[p.suit]=(c2[p.suit]||0)+1});
+      const el=[...new Set(T[w].map(p=>p.suit).filter(Boolean))];
+      let next=NONE;
+      if(!opt.gen&&el.length){const m=Math.max(...el.map(s=>c2[s])),tp=el.filter(s=>c2[s]===m);if(tp.length===1){next={type:'normal',suits:tp};notes.push('下回合强势：'+SYM[tp[0]]+'（本回合获胜方的花色里出现最多）。')}else notes.push('获胜方的花色出现次数相同：下回合没有强势花色。')}
+      return{winners:T[w].map(p=>p.id),damage:dmg,heal:{},next,draw:false,pairKill:ids[w],guard:null,notes};
+    }
+  }
+  const jk=plays.filter(p=>p.card.joker),sameJ=jk.length===2&&teamOf(jk[0].id)===teamOf(jk[1].id);
+  const res=resolveMulti(plays,strong,Object.assign({},opt,{noDbl:sameJ}));
+  if(sameJ)res.notes.unshift('同队双鬼：不触发双鬼相遇，按普通牌结算。');
+  res.pairKill=null;res.guard=null;
+  if(on&&res.winners.length===1){
+    const w=res.winners[0],mate=plays.find(p=>p.id!==w&&teamOf(p.id)===teamOf(w));
+    if(mate&&res.damage[mate.id]&&!(jk.length===2&&!sameJ&&mate.card.joker)){
+      delete res.damage[mate.id];res.guard=mate.id;
+    }
+  }
+  return res;
 }
 /* hp: 双方本回合开始时的 HP，顺序同 plays */
 function resolveDuel(plays,strong,hp){
@@ -257,7 +305,7 @@ const KEY='sgk-v25';
 let G=null, screen='setup', view={sel:null,suit:null,confirmNew:false,g:{g:null,d:null},ros:[],fx:[]};
 const NET={role:null,started:false,seat:0,slots:[],fx:[],inVal:'',myName:'',answer:'',dc:null,pc:null,status:'',err:'',vk:''};
 const FXQ=[];let ACT=null;
-let cfg={n:4,h:1,hp:5,mode:'spy',openN:7,spyN:3,sound:true,names:[],troops:false,firstN:3,capN:7,genHp:1};
+let cfg={n:4,h:1,hp:5,mode:'spy',openN:7,spyN:3,sound:true,names:[],troops:false,firstN:3,capN:7,genHp:1,team:false,ally:false,tmc:0,rg:false,rgN:1,rgG:5};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s){cfg=Object.assign(cfg,s.cfg||{});G=s.G||null;if(G)screen='game'}}catch(e){}
 const save=()=>{if(NET.role==='guest')return;try{localStorage.setItem(KEY,JSON.stringify({cfg,G}))}catch(e){}};
 let ac=null;
@@ -300,6 +348,25 @@ const qid=()=>ACT!=null?ACT:(ONL()?NET.seat:G.queue[0]);
 const qdone=id=>{const i=G.queue.indexOf(id);if(i>=0)G.queue.splice(i,1)};
 const humansAlive=()=>G.players.filter(p=>p.id<G.h&&p.hp>0);
 const duelMode=()=>G.n===2;
+const TMN=['魏队','蜀队','吴队'];
+const NT=()=>G.nt||2,bt=id=>G.tmap?G.tmap[id]:(NT()===3?id>>1:id%2);
+const TMAPS={4:[[0,1,0,1],[0,0,1,1],[0,1,1,0]],6:[[0,0,1,1,2,2],[0,1,2,0,1,2],[0,1,0,1,2,2]]};
+const TMDESC={4:['1·3 / 2·4','1·2 / 3·4','1·4 / 2·3'],6:['1·2 / 3·4 / 5·6','1·4 / 2·5 / 3·6','1·3 / 2·4 / 5·6']};
+const isAlly=id=>!!(G.ally&&G.ally.ids.includes(id));
+const teamOf=id=>isAlly(id)?G.ally.team:bt(id);
+const mateOf=id=>isAlly(id)?G.ally.ids.find(x=>x!==id):(G.players.find(p=>p.id!==id&&bt(p.id)===bt(id))||{id:id}).id;
+const tName=t=>G.ally&&t===G.ally.team?'同盟':TMN[t];
+const teamNames=t=>tName(t)+'（'+G.players.filter(p=>teamOf(p.id)===t).map(p=>p.name).join('、')+'）';
+const baseTeams=()=>[...Array(NT()).keys()];
+const effTeams=()=>{const m={};alive().forEach(p=>{const t=teamOf(p.id);(m[t]=m[t]||[]).push(p)});return m};
+const teamRulesOn=()=>{const c=Object.values(effTeams()).map(x=>x.length),o=c.filter(x=>x===1).length;return c.length===2?o===0:c.length===3?o<2:false};
+const SIGS=['我有大牌（J/Q/K）','我有小牌（2–10）','我有 A','我有鬼牌','想打对子','我保存实力','我冲锋','救我','需要黑色援军','需要红色援军'];
+const canSig=id=>{if(!G.teams)return false;const m=G.players[mateOf(id)];return !!m&&m.hp>0&&G.players[id].hp>0&&(ONL()||m.id>=G.h)};
+function resolveRound(P,A,hp){
+  if(duelMode())return resolveDuel(P,G.strong,hp);
+  if(G.teams)return resolveTeam(P,G.strong,{lastTwo:A.length===2,teamName:tName},teamOf);
+  return resolveMulti(P,G.strong,{lastTwo:A.length===2});
+}
 const preSuit=()=>duelMode()||alive().length===2;
 const jokerSuits=c=>c.joker==='B'?['S','C']:['H','D'];
 const log=t=>G.log.unshift(t);
@@ -352,16 +419,25 @@ function deal(){
 }
 function start(){
   const h=Math.min(cfg.h,cfg.n);
-  G={n:cfg.n,h,mode:cfg.mode,gen:false,firstN:cfg.firstN||3,capN:7,gMax:cfg.mode==='general'?(cfg.genHp||1):1,openN:cfg.openN,stage:1,round:1,strong:NONE,leader:null,log:[],disc:[],over:null,
+  G={n:cfg.n,h,mode:cfg.mode,gen:false,teams:!!(cfg.team&&(cfg.n===4||cfg.n===6)),nt:cfg.team?(cfg.n===4?2:cfg.n===6?3:0):0,allyOn:!!(cfg.team&&cfg.n===6&&cfg.ally),ally:null,tmap:(cfg.team&&TMAPS[cfg.n])?TMAPS[cfg.n][cfg.tmc||0]:null,regen:cfg.rg?(cfg.mode==='general'?cfg.rgG:cfg.rgN):0,sig:{},firstN:cfg.firstN||3,capN:7,gMax:cfg.mode==='general'?(cfg.genHp||1):1,openN:cfg.openN,stage:1,round:1,strong:NONE,leader:null,log:[],disc:[],over:null,
     phase:'pick',plays:[],result:null,queue:[],pass:false,suitQueue:[],revealed:false,spyN:cfg.spyN,intel:{},spyLog:[]};
   G.maxHp=cfg.hp*2;const nm=seatNames(G.n,h,cfg.names);
   G.players=Array.from({length:G.n},(_,i)=>({id:i,name:nm[i],hp:cfg.mode==='general'?1:cfg.hp,hand:[],spy:cfg.mode==='strat'?cfg.spyN:0}));
   screen='game';
-  pushFx({t:'开战',s:G.n+' 人鏖战 · '+(cfg.mode==='general'?'大将战':'第 1 阶段'),cls:'war',snd:'war',ms:2200,block:true});
+  if(G.teams)log('【组队】'+baseTeams().map(teamNames).join(' 对 ')+'。'+(G.allyOn?'（已开启临时结盟）':''));
+  pushFx({t:'开战',s:(G.teams?(NT()===3?'2 对 2 对 2 组队 · ':'2 对 2 组队 · '):G.n+' 人鏖战 · ')+(cfg.mode==='general'?'大将战':'第 1 阶段'),cls:'war',snd:'war',ms:2200,block:true});
   if(G.mode==='general')gInit();else{deal();newRound()}
 }
+function regen(done){
+  if(!G.regen||done%G.regen)return;
+  const m=[];
+  alive().forEach(p=>{if(G.gen){if(p.gHp<p.gMax){p.gHp++;m.push(p.name)}}else if(p.hp<G.maxHp){p.hp++;m.push(p.name)}});
+  log('【恢复】第 '+done+' 阶段结束，'+(G.gen?'大将血量':cfg.troops?'兵力':'HP')+'恢复：'+(m.length?m.join('、')+(G.gen?' 各 1 点':cfg.troops?' 各 +1000':' 各 +1'):'无人需要恢复')+'。');
+}
 function newRound(){
+  if(G.teams){allyCheck();if(allyEligible())return startAlly()}
   G.phase='pick';G.plays=[];G.result=null;G.revealed=false;G.suitQueue=[];G.spyLog=[];G.spyDone={};view.sel=null;view.suit=null;view.spyUI=false;view.spyT=[];
+  if(G.keepSig)G.keepSig=0;else resetSig();
   if(!G.gen&&G.strong.type==='overlord')pushFx({t:'霸王降临',s:SYM[G.strong.suits[0]]+' 霸王强势花色 · 弱势 '+SYM[BEATS[G.strong.suits[0]]],cls:'ov',snd:'ov',ms:1600});
   const L=G.leader!=null?G.players[G.leader]:null, duel=preSuit();
   let hs=humansAlive().map(p=>p.id);
@@ -374,9 +450,107 @@ function newRound(){
   G.queue=hs;setPass(G.h>1&&hs.length>0);
   save();
 }
+/* ===== 临时结盟（2 对 2 对 2） ===== */
+function allyEligible(){
+  if(!G.allyOn||NT()!==3||G.ally||G.askedStage===G.stage||G.over)return false;
+  const c=baseTeams().map(t=>alive().filter(p=>bt(p.id)===t).length);
+  return c.filter(x=>x===1).length===2&&c.filter(x=>x===2).length===1;
+}
+function allyCheck(){
+  const a=G.ally;if(!a)return;let why=null;
+  if(G.gen?G.stage>=a.until:G.stage!==a.stage)why='期限已到';
+  else if(a.ids.some(i=>G.players[i].hp<=0))why='有盟友被淘汰';
+  else if(!alive().some(p=>!a.ids.includes(p.id)))why='第三队已被淘汰';
+  if(why){G.ally=null;log('【临时结盟】解除（'+why+'）：两人恢复为各自独立的队。')}
+}
+function startAlly(){
+  G.phase='ally';G.plays=[];G.result=null;G.revealed=false;G.suitQueue=[];G.pendingQ=null;view.sel=null;
+  const ids=alive().filter(p=>alive().filter(q=>bt(q.id)===bt(p.id)).length===1).map(p=>p.id);
+  G.allyIds=ids;G.allyV={};
+  ids.filter(i=>i>=G.h).forEach(i=>{G.allyV[i]=Math.random()<.6?1:0});
+  G.queue=ids.filter(i=>i<G.h);
+  if(!G.queue.length)return finishAlly();
+  setPass(G.h>1);save();
+}
+function finishAlly(){
+  const ids=G.allyIds,ok=ids.every(i=>G.allyV[i]===1);
+  G.askedStage=G.stage;G.allyIds=null;G.allyV=null;G.queue=[];
+  if(ok){if(formAlly(ids))return}
+  else{log('【临时结盟】没成立。');pushFx({t:'结盟没成立',s:'两位孤军各自作战',cls:'war',snd:'ok',ms:1300})}
+  newRound();
+}
+function formAlly(ids){
+  const a=G.players[ids[0]],b=G.players[ids[1]];
+  G.ally={ids:ids.slice(),team:bt(ids[0]),stage:G.stage,until:Math.floor(G.stage/5)*5+5};
+  pushFx({t:'临时结盟',s:a.name+' 与 '+b.name+' 结为同盟',cls:'ov',snd:'ov',ms:1700});
+  const msg=[],sw=[];
+  alive().filter(p=>!ids.includes(p.id)).forEach(p=>{
+    if(!G.gen){const g=Math.min(1,G.maxHp-p.hp);if(g>0){p.hp+=g;msg.push(p.name+' +1 HP')}else msg.push(p.name+' HP 已达上限，补偿作废')}
+    else if(p.gHp<p.gMax){p.gHp++;msg.push(p.name+' 的大将回复 1 点')}
+    else if(p.hand.length<7){const got=gDraw(p,1);p.recruit=(p.recruit||[]).concat(got.map(c=>c.u));msg.push(p.name+' 登用 1 名在野武将')}
+    else{msg.push(p.name+' 手牌已满 7 张，可换将');if(p.id<G.h)sw.push(p.id)}
+  });
+  log('【临时结盟】'+a.name+'、'+b.name+' 结盟成立，'+(G.gen?'到下一次可重选副将的阶段前':'到本阶段结束')+'按同一队处理。第三队补偿：'+msg.join('；')+'。');
+  if(sw.length){G.phase='gswap';G.queue=sw;G.swapCont=1;view.sel=null;setPass(G.h>1);save();return true}
+  return false;
+}
+const gSwapNext=()=>{if(G.swapCont){G.swapCont=0;newRound()}else gPrep()};
+const canSwap=(p,c)=>c.u!==p.genU&&c.u!==p.depU&&!(G.swapCont&&p.roster.includes(c.u));
+/* ===== 组队 AI ===== */
+function resetSig(){
+  G.sig={};
+  if(G.teams)alive().filter(p=>p.id>=G.h).forEach(p=>{const m=G.players[mateOf(p.id)];if(m.hp>0&&m.id<G.h){const sg=aiSignal(p);if(sg!=null)G.sig[p.id]=sg}});
+}
+const PAIRP=0.5;
+function aiSignal(p){
+  const h=p.hand,nj=h.filter(c=>!c.joker);
+  if(G.strong.type==='none'&&Math.random()<.25&&nj.some(c=>nj.filter(x=>x.rank===c.rank).length>1))return 4;
+  if(Math.random()<.3)return null;
+  if(h.some(c=>c.joker))return 3;
+  if(h.some(c=>!c.joker&&c.rank===1))return 2;
+  if(h.some(c=>!c.joker&&c.rank>=11))return 0;
+  return 1;
+}
+function aiTeamPick(p){
+  const m=G.players[mateOf(p.id)];if(!m||m.hp<=0||!p.hand.length||(G.gen&&!p.roster.length))return null;
+  const h=G.gen?p.roster.map(u=>p.hand.find(c=>c.u===u)).filter(Boolean):p.hand,none=G.strong.type==='none',full=teamRulesOn();
+  const pub=G.plays.find(x=>x.id===m.id&&x.pub);
+  if(pub&&none&&full&&Math.random()<.6){const i=h.findIndex(c=>sameRank(c,pub.card));if(i>=0)return i}
+  const s=G.sig&&G.sig[m.id];if(s==null)return null;
+  const idxs=f=>h.map((c,i)=>f(c)?i:-1).filter(i=>i>=0),pickR=a=>a.length?a[rnd(a.length)]:null;
+  const best=a=>a.sort((x,y)=>single(h[y])-single(h[x]))[0];
+  const worst=a=>a.sort((x,y)=>single(h[x])-single(h[y]))[0];
+  const all=h.map((c,i)=>i);
+  if(s===0)return Math.random()<.6?pickR(idxs(c=>!c.joker&&c.rank>=11)):null;
+  if(s===1)return Math.random()<.6?pickR(idxs(c=>!c.joker&&c.rank>=2&&c.rank<=10)):null;
+  if(s===2)return pickR(idxs(c=>!c.joker&&c.rank===1));
+  if(s===3)return pickR(idxs(c=>!!c.joker));
+  if(s===4){const nj=idxs(c=>!c.joker);if(!nj.length)return null;const k=i=>nj.filter(j=>h[j].rank===h[i].rank).length;const mx=Math.max(...nj.map(k));return pickR(nj.filter(i=>k(i)===mx))}
+  if(s===5||s===7)return best(all.slice());
+  if(s===6)return worst(all.slice());
+  if(s===8||s===9){const a=idxs(c=>isRed(c)===(s===9));return a.length?best(a):null}
+  return null;
+}
+function aiTeamPlan(){
+  if(!G.teams||G.strong.type!=='none'||!teamRulesOn())return;
+  Object.entries(effTeams()).forEach(([t,m])=>{
+    if(m.length!==2)return;const [a,b]=m;
+    if(a.id<G.h||b.id<G.h||G.plays.some(x=>x.id===a.id||x.id===b.id)||Math.random()>PAIRP)return;
+    if(G.gen){
+      const pl=G.aiPair&&G.aiPair[t];if(!pl||!a.roster.includes(pl[0])||!b.roster.includes(pl[1]))return;
+      [[a,pl[0]],[b,pl[1]]].forEach(([p,u])=>{p.roster.splice(p.roster.indexOf(u),1);const card=p.hand.find(c=>c.u===u),q={id:p.id,card,suit:card.suit||null};if(card.joker&&preSuit())q.suit=jokerSuits(card)[rnd(2)];G.plays.push(q)});
+      return;
+    }
+    const pr=[];a.hand.forEach((ca,i)=>b.hand.forEach((cb,j)=>{if(sameRank(ca,cb))pr.push([i,j])}));
+    if(!pr.length)return;
+    const [i,j]=pr[rnd(pr.length)];
+    [[a,i],[b,j]].forEach(([p,k])=>{const card=p.hand.splice(k,1)[0],pl={id:p.id,card,suit:card.suit||null};if(card.joker&&preSuit())pl.suit=jokerSuits(card)[rnd(2)];G.plays.push(pl)});
+  });
+}
 /* AI：随机合法出牌 */
 function aiPlay(p){
   if(G.gen)return gAiPlay(p);
+  if(G.teams){const i=aiTeamPick(p);if(i!=null){const card=p.hand.splice(i,1)[0],pl={id:p.id,card,suit:card.suit||null};if(card.joker&&preSuit())pl.suit=jokerSuits(card)[rnd(2)];return pl}}
   if(G.mode==='strat')return aiChoose(p);
   const card=p.hand.splice(rnd(p.hand.length),1)[0];
   const play={id:p.id,card,suit:card.suit||null};
@@ -384,7 +558,7 @@ function aiPlay(p){
   return play;
 }
 const ckey=c=>c.joker?'J'+c.joker:c.suit+c.rank;
-const canSpy=(p,t)=>{const T=G.players[t];return T.hp>0&&t!==p.id&&T.hand.length>=2&&!(G.spyDone&&G.spyDone[p.id+':'+t])};
+const canSpy=(p,t)=>{const T=G.players[t];return T.hp>0&&t!==p.id&&!(G.teams&&teamOf(t)===teamOf(p.id))&&T.hand.length>=2&&!(G.spyDone&&G.spyDone[p.id+':'+t])};
 function doSpy(p,ts){
   p.spy-=ts.length;G.intel[p.id]=G.intel[p.id]||{};G.spyDone=G.spyDone||{};
   ts.forEach(t=>{
@@ -415,9 +589,9 @@ function aiSpy(p){
    对每张候选牌抽样模拟本回合结算，选期望结果最好的。只看本回合，不做长远规划。 */
 function evalPlay(me,mine,others,A){
   const plays=[mine,...others].sort((a,b)=>a.id-b.id);
-  const res=duelMode()?resolveDuel(plays,G.strong,plays.map(x=>G.players[x.id].hp)):resolveMulti(plays,G.strong,{lastTwo:A.length===2});
+  const res=resolveRound(plays,A,plays.map(x=>G.players[x.id].hp));
   const hp=G.players[me].hp;let oth=0;
-  for(const id in res.damage)if(+id!==me)oth+=res.damage[id];
+  for(const id in res.damage)if(+id!==me)oth+=(G.teams&&teamOf(+id)===teamOf(me)?-1:1)*res.damage[id];
   return (res.heal&&res.heal[me]||0)-(res.damage[me]||0)*(1+1/Math.max(1,hp))+0.5*oth+(res.winners.includes(me)?0.3:0);
 }
 function aiChoose(p){
@@ -459,6 +633,7 @@ function commit(){
   save();
 }
 function finishPlays(){
+  aiTeamPlan();
   alive().forEach(p=>{if(!G.plays.some(x=>x.id===p.id))G.plays.push(aiPlay(p))});
   G.plays.sort((a,b)=>a.id-b.id);
   const jk=G.plays.filter(p=>p.card.joker);
@@ -484,12 +659,14 @@ function lateSuit(s){
 function settle(){
   if(G.gen)return settleGen();
   const before=alive(), P=G.plays, hp=P.map(p=>G.players[p.id].hp);
-  const res=duelMode()?resolveDuel(P,G.strong,hp):resolveMulti(P,G.strong,{lastTwo:before.length===2});
+  const res=resolveRound(P,before,hp);
   res.heal=res.heal||{};
   if(before.every(p=>p.hp-(res.damage[p.id]||0)<=0)){
     res.damage={};res.heal={};res.draw=true;res.winners=[];res.next=NONE;
-    res.notes=['本回合会令所有人同时淘汰：本回合平局，不扣血，继续游戏。'];
+    res.notes=['本回合会令所有人同时淘汰：本回合平局，不扣血，继续游戏。'];res.pairKill=null;res.guard=null;
   }
+  if(res.guard!=null&&!res.draw)res.notes.push(G.players[res.guard].name+' 的队友 '+G.players[res.winners[0]].name+' 是唯一赢家：同伴护航，免伤。');
+  if(res.pairKill!=null&&!res.draw)pushFx({t:'双将杀',s:teamNames(res.pairKill)+' 对子获胜',cls:'ov',snd:'ov',ms:1700});
   for(const id in res.damage)G.players[id].hp=Math.max(0,G.players[id].hp-res.damage[id]);
   for(const id in res.heal){
     const gain=Math.min(res.heal[id],G.maxHp-G.players[id].hp);
@@ -500,18 +677,21 @@ function settle(){
   P.forEach(p=>G.disc.push({round:G.round,who:G.players[p.id].name,card:p.card,suit:p.suit,win:res.winners.includes(p.id)}));
   const names=ids=>ids.map(i=>G.players[i].name).join('、');
   res.fallen=before.filter(p=>p.hp<=0).map(p=>p.id);
-  res.lead=null;
-  if(G.n>2&&alive().length>2&&res.winners.length===1&&G.players[res.winners[0]].hp>0)res.lead=res.winners[0];
+  res.lead=null;if(G.teams)allyCheck();
+  if(G.n>2&&alive().length>2&&res.winners.length===1&&G.players[res.winners[0]].hp>0&&!(G.teams&&alive().filter(p=>teamOf(p.id)===teamOf(res.winners[0])).length===1))res.lead=res.winners[0];
   G.leader=res.lead;G.used=G.strong;G.strong=res.next;G.result=res;
   if(G.used.type==='overlord'){const ow=res.winners.some(id=>P.find(p=>p.id===id).suit===G.used.suits[0]);
     pushFx({t:'霸王之战',s:SYM[G.used.suits[0]]+(ow?' 霸王花色胜出':res.draw?' 平局':' 霸王折戟'),cls:'ov',snd:'ov',ms:1700});}
   log(`第${G.stage}阶段第${G.round}回合｜`+P.map(p=>G.players[p.id].name+' '+label(p.card,p.card.joker?p.suit:null)).join('；')
+    +(res.pairKill!=null&&!res.draw?'｜双将杀':'')+(res.guard!=null&&!res.draw?'｜护航':'')
     +`｜${res.draw?'平局':res.winners.length?'胜：'+names(res.winners):'无胜者'}`
     +(Object.keys(res.damage).length?'｜扣血：'+Object.entries(res.damage).map(([i,d])=>G.players[i].name+' −'+d).join('，'):'')
     +(Object.keys(res.heal).length?'｜回血：'+Object.entries(res.heal).map(([i,d])=>G.players[i].name+' +'+d).join('，'):'')
     +(res.fallen.length?'｜淘汰：'+names(res.fallen):''));
-  const a=alive();
-  if(a.length===1){G.over=a[0].name+' 获胜';log('【对局结束】'+G.over);pushFx({t:'战斗结束',cls:'war',snd:'end',ms:1700,block:true});pushFx({t:'胜者为 '+a[0].name,cls:'win',snd:'win',ms:3200,block:true})}
+  if(G.teams)allyCheck();
+  const a=alive(),tl=G.teams?baseTeams().filter(t=>a.some(p=>bt(p.id)===t)):[];
+  const fin=G.teams?(tl.length===1?teamNames(tl[0]):null):(a.length===1?a[0].name:null);
+  if(fin){G.over=fin+' 获胜';log('【对局结束】'+G.over);pushFx({t:'战斗结束',cls:'war',snd:'end',ms:1700,block:true});pushFx({t:'胜者为 '+fin,cls:'win',snd:'win',ms:3200,block:true})}
   G.phase='result';G.pass=false;G.ready={};if(G.h>1&&!ONL())chime('result');save();
 }
 
@@ -548,6 +728,19 @@ function gAfterSetup(){
   log('【武将公布】'+G.players.map(p=>p.name+'：大将 '+label(p.genC)+'，副将 '+label(p.depC)).join('；'));
   gRosterPhase();
 }
+function gTeamAiRoster(){
+  G.aiPair={};resetSig();
+  Object.entries(effTeams()).forEach(([t,m])=>{
+    if(m.length!==2||!teamRulesOn())return;const [a,b]=m;
+    if(a.id<G.h||b.id<G.h||Math.random()>.8)return;
+    const pr=[];a.hand.forEach(ca=>b.hand.forEach(cb=>{if(ca.u!==a.genU&&cb.u!==b.genU&&sameRank(ca,cb))pr.push([ca.u,cb.u])}));
+    if(!pr.length)return;
+    const ensure=(p,u)=>{if(p.roster.includes(u))return true;const c=p.roster.filter(x=>x!==p.genU&&x!==p.depU);if(!c.length)return false;p.roster[p.roster.indexOf(c[rnd(c.length)])]=u;return true};
+    const [ua,ub]=pr[rnd(pr.length)];
+    const ra=a.roster.slice(),rb=b.roster.slice();
+    if(ensure(a,ua)&&ensure(b,ub))G.aiPair[t]=[ua,ub];else{a.roster=ra;b.roster=rb}
+  });
+}
 function gAiRoster(p){
   const must=gNeedGen(p)?p.genU:(rnd(10)<8?p.depU:p.genU);
   const rest=shuffle(p.hand.filter(c=>c.u!==must));
@@ -568,11 +761,13 @@ function gRosterPhase(){
   const A=alive();
   G.N=Math.max(1,Math.min(G.nextN,...A.map(p=>p.hand.length)));
   A.filter(p=>p.id>=G.h).forEach(gAiRoster);
+  if(G.teams)gTeamAiRoster();
   G.phase='groster';G.queue=humansAlive().map(p=>p.id);view.ros=[];view.sel=null;
   if(G.queue.length)setPass(G.h>1);else gBeginStage();
   save();
 }
 function gBeginStage(){
+  G.keepSig=1;
   log(`【第${G.stage}阶段】各军选出 ${G.N} 张牌出战，共 ${G.N} 回合。`);
   G.round=1;G.disc=[];newRound();
 }
@@ -586,7 +781,7 @@ function gEndStage(){
   });
   G.nextN=Math.min(G.capN||7,Math.max(3,Math.min(...A.map(p=>p.hand.length))));
   log(`【第${G.stage}阶段结束】`+msg.join('；')+(sw.length?'；满 7 张的真人玩家可换将':'')+`｜补牌后最少手牌 ${Math.min(...A.map(p=>p.hand.length))} 张，下阶段 ${G.nextN} 回合`);
-  G.stage++;G.round=1;G.disc=[];G.queue=sw;view.sel=null;
+  regen(G.stage);G.stage++;G.round=1;G.disc=[];G.queue=sw;view.sel=null;
   if(sw.length){G.phase='gswap';setPass(G.h>1)}else gPrep();
   save();
 }
@@ -596,17 +791,22 @@ function gAdv(fn){
   save();
 }
 function gAiPlay(p){
-  const u=p.roster.splice(rnd(p.roster.length),1)[0],card=p.hand.find(c=>c.u===u);
+  let u;
+  if(G.teams){const h=p.roster.map(x=>p.hand.find(c=>c.u===x)).filter(Boolean),i=aiTeamPick(p);if(i!=null&&h[i])u=p.roster.splice(p.roster.indexOf(h[i].u),1)[0]}
+  if(u==null)u=p.roster.splice(rnd(p.roster.length),1)[0];
+  const card=p.hand.find(c=>c.u===u);
   const play={id:p.id,card,suit:card.suit||null};
   if(card.joker&&preSuit())play.suit=jokerSuits(card)[rnd(2)];
   return play;
 }
 function settleGen(){
   const before=alive(),P=G.plays;
-  const res=duelMode()?resolveDuel(P,NONE,P.map(()=>9)):resolveMulti(P,NONE,{lastTwo:before.length===2});
+  const res=duelMode()?resolveDuel(P,NONE,P.map(()=>9)):G.teams?resolveTeam(P,NONE,{lastTwo:before.length===2,gen:true,isGen:pl=>pl.card.u===G.players[pl.id].genU,isOwn:pl=>pl.card.u===G.players[pl.id].genU||pl.card.u===G.players[pl.id].depU,teamName:tName},teamOf):resolveMulti(P,NONE,{lastTwo:before.length===2});
   let lose=P.filter(p=>(res.damage[p.id]||0)>0).map(p=>p.id);
   const notes=res.notes.filter(n=>!/HP|强势|霸王|先亮/.test(n));
-  if(lose.length===before.length){lose=[];res.draw=true;res.winners=[];notes.push('本回合所有人的牌都会阵亡：本回合平局，无人阵亡。')}
+  if(lose.length===before.length){lose=[];res.draw=true;res.winners=[];res.pairKill=null;res.guard=null;notes.push('本回合所有人的牌都会阵亡：本回合平局，无人阵亡。')}
+  if(res.guard!=null&&!res.draw)notes.push(G.players[res.guard].name+' 的队友 '+G.players[res.winners[0]].name+' 是唯一赢家：同伴护航，'+G.players[res.guard].name+' 的牌不阵亡。');
+  if(res.pairKill!=null&&!res.draw)pushFx({t:'双将杀',s:teamNames(res.pairKill)+' 对子获胜',cls:'ov',snd:'ov',ms:1700});
   res.damage={};res.heal={};res.next=NONE;res.lead=null;res.notes=notes;res.fallen=[];res.dead=lose;res.depFell=[];
   res.hurt=[];const survive=[];
   lose.forEach(id=>{
@@ -622,22 +822,35 @@ function settleGen(){
     if(pl.card.u===p.genU){p.hp=0;G.dead.push(...p.hand);p.hand=[];res.fallen.push(id)}
   });
   res.dead=lose.filter(i=>!survive.includes(i));
+  if(res.pairKill!=null&&!res.draw){
+    const out=[],inn=[];
+    res.winners.forEach(id=>{
+      const p=G.players[id],pl=P.find(x=>x.id===id),got=gDraw(p,1);
+      if(!got.length){notes.push(p.name+' 想换将但在野和阵亡牌堆都空了，保留原牌。');return}
+      p.recruit=(p.recruit||[]).concat(got.map(c=>c.u));
+      p.hand=p.hand.filter(c=>c.u!==pl.card.u);out.push(pl.card);
+      notes.push(p.name+' 因双将杀换将：'+label(pl.card,pl.card.joker?pl.suit:null)+' 放回在野，抽到 1 张新牌（只有本人看得到）。'+(pl.card.u===p.depU?'副将已被换出，视同副将不在场。':''));
+    });
+    out.forEach(c=>G.unused.splice(rnd(G.unused.length+1),0,c));
+  }
   P.forEach(p=>G.disc.push({round:G.round,who:G.players[p.id].name,card:p.card,suit:p.suit,win:res.winners.includes(p.id),dead:res.dead.includes(p.id)}));
   const names=ids=>ids.map(i=>G.players[i].name).join('、');
   G.leader=null;G.used=NONE;G.strong=NONE;G.result=res;
   log(`第${G.stage}阶段第${G.round}回合｜`+P.map(p=>G.players[p.id].name+' '+label(p.card,p.card.joker?p.suit:null)).join('；')
     +`｜${res.draw?'平局':res.winners.length?'胜：'+names(res.winners):'无胜者'}`
-    +(res.hurt.length?'｜大将受创：'+res.hurt.map(h=>G.players[h.id].name+' −'+h.d+'（'+h.state+'）').join('，'):'')
+    +(res.pairKill!=null&&!res.draw?'｜双将杀':'')+(res.guard!=null&&!res.draw?'｜护航':'')+(res.hurt.length?'｜大将受创：'+res.hurt.map(h=>G.players[h.id].name+' −'+h.d+'（'+h.state+'）').join('，'):'')
     +(res.dead.length?'｜阵亡：'+res.dead.map(i=>G.players[i].name+' '+cardTxt(P.find(x=>x.id===i).card)).join('，'):'')
     +(res.fallen.length?'｜大将阵亡，淘汰：'+names(res.fallen):''));
-  const a=alive();
-  if(a.length===1){G.over=a[0].name+' 获胜';log('【对局结束】'+G.over);pushFx({t:'战斗结束',cls:'war',snd:'end',ms:1700,block:true});pushFx({t:'胜者为 '+a[0].name,cls:'win',snd:'win',ms:3200,block:true})}
+  if(G.teams)allyCheck();
+  const a=alive(),tl=G.teams?baseTeams().filter(t=>a.some(p=>bt(p.id)===t)):[];
+  const fin=G.teams?(tl.length===1?teamNames(tl[0]):null):(a.length===1?a[0].name:null);
+  if(fin){G.over=fin+' 获胜';log('【对局结束】'+G.over);pushFx({t:'战斗结束',cls:'war',snd:'end',ms:1700,block:true});pushFx({t:'胜者为 '+fin,cls:'win',snd:'win',ms:3200,block:true})}
   G.phase='result';G.pass=false;G.ready={};if(G.h>1&&!ONL())chime('result');save();
 }
 function genOpt(p,c,i,live){
   const ph=G.phase,o={i,tag:c.u===p.genU&&p.genC?'大将':c.u===p.depU&&p.depC?'副将':(p.recruit||[]).includes(c.u)?'新':''};
   if(ph==='gsetup'){o.button=live&&!c.joker;o.idle=!!c.joker;o.sel=view.sel===i;o.tag=view.g.g===c.u?'大将':view.g.d===c.u?'副将':''}
-  else if(ph==='gswap'){o.button=live&&c.u!==p.genU&&c.u!==p.depU;o.idle=!o.button;o.sel=view.sel===i}
+  else if(ph==='gswap'){o.button=live&&canSwap(p,c);o.idle=!o.button;o.sel=view.sel===i}
   else if(ph==='gdep'){o.button=live&&!c.joker&&c.u!==p.genU;o.idle=!o.button;o.sel=view.sel===i;o.tag=c.u===p.genU?'大将':c.u===p.depU&&gDepAlive(p)?'副将':''}
   else if(ph==='groster'){o.button=live;o.act='rostog';o.sel=view.ros.includes(c.u)}
   else{const ok=p.roster.includes(c.u);o.button=live&&ok;o.idle=!ok;o.sel=view.sel===i}
@@ -662,12 +875,12 @@ function genAction(cur){
       <div class="row"><button class="main" data-a="gdepset" ${c&&!c.joker&&c.u!==cur.genU?'':'disabled'}>${c?'任命 '+label(c)+' 为副将':'先点选新副将'}</button><button data-a="gdepkeep" ${alive_?'':'disabled'}>保持现任副将</button></div></div>`;
   }
   if(ph==='gswap'){
-    return `<div class="panel"><div class="row mute">${who}你手上还有 7 张。可以从在野（未用牌堆）随机换一张；大将和副将不能换，换出去的牌会放回在野。</div>
-      <div class="row"><button class="main" data-a="gswapgo" ${c&&c.u!==cur.genU&&c.u!==cur.depU?'':'disabled'}>${c?'换掉 '+label(c):'先点选要换掉的牌'}</button><button data-a="gskip">不换</button></div></div>`;
+    return `<div class="panel"><div class="row mute">${who}${G.swapCont?'临时结盟补偿：':''}你手上还有 7 张。可以从在野（未用牌堆）随机换一张；大将和副将不能换，换出去的牌会放回在野。</div>
+      <div class="row"><button class="main" data-a="gswapgo" ${c&&canSwap(cur,c)?'':'disabled'}>${c?'换掉 '+label(c):'先点选要换掉的牌'}</button><button data-a="gskip">不换</button></div></div>`;
   }
   const txt=!gDepAlive(cur)?'副将已阵亡，大将必须出战':cur.lastGen===false?'上阶段由副将出战，本阶段大将必须出战':(cur.lastGen===true?'上阶段大将已出战，本阶段不强制大将；名单含大将或副将即可':'必须包含大将或副将（副将可代替大将）');
   return `<div class="panel">${recruitLine(cur)}<div class="row mute">${who}第 ${G.stage} 阶段打 ${G.N} 回合：选 ${G.N} 张牌出战。${txt}。已选 ${view.ros.length} / ${G.N}</div>
-    <div class="row"><button class="main" data-a="gros" ${gOk(cur,view.ros)?'':'disabled'}>确认出战名单</button></div></div>`;
+    <div class="row"><button class="main" data-a="gros" ${gOk(cur,view.ros)?'':'disabled'}>确认出战名单</button></div></div>${sigHTML(cur)}`;
 }
 const genState=p=>p.hp<=0?'阵亡':p.gMax<=1||p.gHp>=p.gMax?'':p.gMax===2?'负伤':(p.gHp===2?'轻伤':'重伤');
 function genLine(p){
@@ -682,18 +895,18 @@ function hpBlock(p,r){
 function next(){
   if(G.over)return;
   if(G.gen){if(G.round>=G.N)return gEndStage();G.round++;return newRound()}
-  if(alive().every(p=>!p.hand.length)){G.stage++;deal()}else G.round++;
+  if(alive().every(p=>!p.hand.length)){const dn=G.stage;G.stage++;regen(dn);deal()}else G.round++;
   newRound();
 }
-const strongText=s=>s.type==='none'?'无强势花色':({normal:'一般强势',overlord:'霸王强势',dual:'双强势'}[s.type]+' '+s.suits.map(x=>SYM[x]).join(' '));
+const strongText=s=>s.type==='none'?'无强势花色':({normal:'强势',overlord:'霸王强势',dual:'双强势'}[s.type]+' '+s.suits.map(x=>SYM[x]).join(' '));
 const weakText=s=>s.type==='overlord'?'｜弱势花色 '+SYM[BEATS[s.suits[0]]]:'';
 const RULES=`<ul>
 <li>54 张牌；每阶段每人 9 张，每回合秘密出 1 张，不补牌。9 回合后全部重洗，HP 保留。</li>
 <li>单张攻击力：A=1、2–10 按牌面、J/Q/K=11/12/13。A 遇 J/Q/K/鬼必胜。鬼牌胜 2–10，负于 J/Q/K/A。</li>
 <li>花色克制：♠ 胜 ♥ 胜 ♣ 胜 ♦ 胜 ♠。</li>
 <li>多人局：一种花色比攻击力；两种异色按克制；两种同色各花色最高者胜；三种以上比红黑人数，相同再比总和（J/Q/K/鬼=10），仍同则平局。</li>
-<li>三四种花色：胜方阵营只有一种花色，该花色成为下回合霸王强势；有两种花色，则人数多的成为下回合一般强势，人数相同则没有强势花色。</li>
-<li>单一花色回合，输家扣 1 HP。多人局只剩 2 人仍用多人规则，但同色异花时比单张攻击力，胜者花色成为下一回合一般强势。</li>
+<li>三四种花色：胜方阵营只有一种花色，该花色成为下回合霸王强势；有两种花色，则人数多的成为下回合强势，人数相同则没有强势花色。</li>
+<li>单一花色回合，输家扣 1 HP。多人局只剩 2 人仍用多人规则，但同色异花时比单张攻击力，胜者花色成为下一回合强势。</li>
 <li>会令全员同时淘汰时，该回合平局：不扣血，继续游戏。</li>
 <li>双人决斗：异色按克制；同色比攻击力；同阵营同点数平局。</li>
 <li>强势花色胜出：输家扣 2；霸王胜出扣 3；霸王被击败时该花色输家扣 2。</li>
@@ -703,6 +916,12 @@ const RULES=`<ul>
 <li>红营间谍模式：每阶段公布各人红阵营张数。明战模式：每阶段各人公开若干张手牌。谍报战略模式：每阶段开始时每人重置谍报次数（默认 3），出牌前可偷看某位玩家剩余手牌的一半（向下取整、随机抽出；对方只剩 1 张时不能偷看），每位目标消耗 1 次，每回合每位目标只能偷看一次；谁用了谍报、偷看了谁是公开的；内容只有使用者看得到，且只在使用的那个回合可见，之后靠自己记忆（测试版「谍报记录」面板除外，仅限 1 位真人）。</li>
 <li>所有模式：场上只剩 2 名存活者时，出鬼牌须在亮牌前决定花色（与双人决斗一致）；3 人以上存活时，鬼牌花色在亮牌后选。</li>
 <li>大将战模式：无 HP，无强势弱势花色，无先亮牌。每人 7 张，选 1 张大将、1 张副将（均非鬼牌，公开）。第 1 阶段（先锋战）回合数可设 3–7（默认 3），之后每阶段回合数 = 阶段结束补牌后全场最少手牌数（不少于 3）；每阶段每人选这么多张牌出战，每回合秘密出 1 张，按一般规则结算，输家的牌阵亡（进入阵亡堆），胜者和平局的牌回到手牌。大将阵亡即淘汰（开局可设大将血量 1/2/3：2 血时第一次输「负伤」，3 血时依次「轻伤」「重伤」，状态公开；2 血以上时，同回合大将遇大将输了扣 2 血，其余输了扣 1 血，大将受创不阵亡时牌留在手里）。副将在世时可代替大将出战，但副将出战的下一阶段大将必须出战；副将阵亡后每阶段都要出大将。每第 5 阶段（5、10、……）开始前，每人可重新任命副将（无论原副将是否在世，须从手牌中选非鬼牌、非大将）。阶段结束：剩 7 张可从在野（未用牌堆）换一张（大将副将不能换）；2–6 张必须补 1 张；只剩 1 张补 2 张；未用牌堆用完后阵亡牌重新洗入。若本回合所有人都会阵亡，则平局。</li>
+<li>组队模式（不含个人战）：4 人为 2 对 2，6 人为 2 对 2 对 2（默认 4 人 1·3 魏、2·4 蜀；6 人 1·2 魏、3·4 蜀、5·6 吴；开局可选其他座位分队）。一队两人都被淘汰（大将战为两位大将阵亡）则该队出局，最后剩下的一队获胜。</li>
+<li>同伴护航：本回合唯一赢家是你的队友时，你输了也不扣血（大将战：你的牌不阵亡、大将不掉血）。先亮牌：上回合唯一赢家若是本队最后一名存活者，下回合不用先亮牌。</li>
+<li>双将杀：本回合没有强势或霸王花色，且只要不是「两队时有一队只剩 1 人」「三队时有两队各只剩 1 人」，同队两人出点数相同的牌（鬼牌也算对子）则该队获胜，其他队每人扣 1 HP（大将战：其他队出战牌阵亡）。多队都出对子比点数，最大者胜，并列则整回合平局。非大将战：只有赢方对子里的花色可成为下回合强势（出现牌数唯一最多者），并列则没有，且无人先亮牌。大将战：不产生强势；对手任一出战牌是大将则双将杀无效；大将、副将都不能组成己方对子；成功后两张对子牌放回在野，两人各先抽 1 张新牌再放回。</li>
+<li>暗号：同队可每回合发一次固定暗号（联机或队友是 AI 时可用，同机轮流不可用）。</li>
+<li>临时结盟（仅 6 人组队，开局可开关）：两队都只剩 1 人、第三队还有 2 人时，两位孤军回合开始前秘密选择同意或不同意，只公布「成立」或「没成立」；没成立时同一阶段不再问。成立后到本阶段结束（大将战：到下一次可重选副将的阶段前）按同一队处理，第三队每人立刻获得补偿（普通模式 +1 HP，不超上限；大将战：大将受伤则回复 1 点，否则抽 1 张在野牌，手牌满 7 张则可换将）。盟友死亡或第三队被淘汰，同盟立刻解除，之后两人仍互相对战。</li>
+<li>定期恢复（可选）：每隔设定的阶段数，阶段结束时幸存玩家 HP +1（兵力 +1000，不超过 HP 上限）；大将战则大将恢复 1 点血，满血无恢复。</li>
 <li>显示选项：可把 HP 显示成兵力（1 HP = 1000 兵力），只改显示。</li></ul>`;
 const opt=(v,l,sel)=>`<option value="${v}" ${sel?'selected':''}>${l}</option>`;
 function netPanel(){
@@ -729,18 +948,23 @@ function netPanel(){
   return h+'</div>';
 }
 function setupHTML(){
-  if(NET.role==='guest')return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.33 联机测试版</span></div>${netPanel()}`;
+  if(NET.role==='guest')return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.51 座位分队+回血测试版</span></div>${netPanel()}`;
   const nmH=Array.from({length:cfg.n},(_,i)=>{const h=Math.min(cfg.h,cfg.n);return `<label for="nm${i}">${i<h?'真人':'AI'} 座位 ${i+1} 的名字<input id="nm${i}" type="text" maxlength="8" placeholder="${defName(i,h)}" value="${(cfg.names[i]||'').replace(/"/g,'&quot;')}"></label>`}).join('');
-  return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.33 联机测试版</span></div>
+  return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.51 座位分队+回血测试版</span></div>
   ${netPanel()}
   <div class="panel form"><h2>开局设置</h2>
   <label for="n">总人数<select id="n">${[2,3,4,5,6].map(n=>opt(n,n===2?'2 人（决斗模式）':n+' 人',n===cfg.n)).join('')}</select></label>
   <label for="h">真人玩家数<select id="h">${[1,2,3,4,5,6].map(n=>opt(n,n===1?'1 人（对战 AI）':n+' 人（同机轮流）',n===cfg.h)).join('')}</select><span class="mute">同机轮流时，其余座位由 AI 补上；轮到谁就把手机交给谁。</span></label>
   <label for="mode">游戏模式<select id="mode">${opt('spy','红营间谍模式：每阶段公布红阵营张数',cfg.mode==='spy')}${opt('open','明战模式：每阶段公开部分手牌',cfg.mode==='open')}${opt('strat','谍报战略模式：用谍报偷看别人一半的手牌',cfg.mode==='strat')}${opt('general','大将战模式：选大将与副将，输家的牌阵亡',cfg.mode==='general')}</select></label>
+  ${cfg.team&&(cfg.n===4||cfg.n===6)?`<label for="tc">谁和谁一队（座位号）<select id="tc">${TMDESC[cfg.n].map((t,i)=>opt(i,t,(cfg.tmc||0)===i)).join('')}</select><span class="mute">真人玩家占前几个座位（联机时房主 1 号，朋友按连线顺序），想让两位真人同队就选对应的组合。</span></label>`:''}
+  ${cfg.n===4||cfg.n===6?`<label for="tm">队伍<select id="tm">${opt('0','个人战（各自为战）',!cfg.team)}${opt('1',cfg.n===4?'2 对 2 组队：1、3 号位魏队，2、4 号位蜀队':'2 对 2 对 2 组队：1、2 号位魏队，3、4 号位蜀队，5、6 号位吴队',!!cfg.team)}</select><span class="mute">组队规则见下方规则摘要。</span></label>`:''}
+  ${cfg.n===6&&cfg.team?`<label for="al">临时结盟<select id="al">${opt('0','关',!cfg.ally)}${opt('1','开：两队都只剩 1 人而第三队还有 2 人时，两位孤军可秘密选择是否结盟',!!cfg.ally)}</select></label>`:''}
   ${cfg.mode==='open'?`<label for="on">明战模式公开张数（0–9）<input id="on" type="number" min="0" max="9" value="${cfg.openN}"></label>`:''}
   ${cfg.mode==='strat'?`<label for="sp">谍报战略模式：每阶段每人谍报次数（1–10）<input id="sp" type="number" min="1" max="10" value="${cfg.spyN}"></label>`:''}
   ${cfg.mode==='general'?`<p class="mute">大将战：无 HP、无强势弱势花色；每人 7 张，输家的牌阵亡，大将阵亡即淘汰。</p><label for="fn">先锋战回合数（3–7）<input id="fn" type="number" min="3" max="7" value="${cfg.firstN}"><span class="mute">第 1 阶段打几回合；之后每阶段回合数 = 补牌后全场最少手牌数（不少于 3）。</span></label><label for="gh">大将血量<select id="gh">${opt('1','1 血（默认）：大将输了立刻阵亡',cfg.genHp===1)}${opt('2','2 血：第一次输变「负伤」，再输阵亡',cfg.genHp===2)}${opt('3','3 血：依次「轻伤」「重伤」，再输阵亡',cfg.genHp===3)}</select><span class="mute">2 血以上附加：同回合大将遇大将输了扣 2 血；其余输了扣 1 血。</span></label>`:`<label for="tr">血量显示<select id="tr">${opt('0','HP',!cfg.troops)}${opt('1','兵力（1 HP = 1000 兵力，只改显示）',!!cfg.troops)}</select></label>`}
   <label for="snd">音效（点牌、确认、开战与结束；同机轮流时换人提示音）<select id="snd">${opt('1','开',cfg.sound!==false)}${opt('0','关',cfg.sound===false)}</select></label>
+  <label for="rg">定期恢复<select id="rg">${opt('0','关',!cfg.rg)}${opt('1','开',!!cfg.rg)}</select></label>
+  ${cfg.rg?(cfg.mode==='general'?`<label for="rgg">每几个阶段结束后，幸存玩家的大将恢复 1 血（3–10，满血则无恢复）<input id="rgg" type="number" min="3" max="10" value="${cfg.rgG}"></label>`:`<label for="rn">每几个阶段结束后，幸存玩家 HP +1（兵力 +1000；1–5，不超过 HP 上限）<input id="rn" type="number" min="1" max="5" value="${cfg.rgN}"></label>`):''}
   ${cfg.mode==='general'?'':`<label for="hp">初始 HP（1–50）<input id="hp" type="number" min="1" max="50" value="${cfg.hp}"><span class="mute">回复 HP 的上限是初始 HP 的两倍。</span></label>`}
   <h3>玩家与 AI 名字（留空用默认名）</h3>${nmH}
   <button class="main" data-a="start">发牌开局</button>
@@ -762,6 +986,20 @@ function intelHTML(vid,onlyNow){
   const b=intelBody(vid,onlyNow);
   return b?`<div class="panel intel"><h2>谍报情报（半数手牌，仅限本回合）</h2>${b}<p class="mute">下一回合起这些牌不再显示，请自己记住。</p></div>`:'';
 }
+function allyPanel(cur){
+  const ids=G.allyIds||[],other=G.players[ids.find(i=>i!==cur.id)],third=alive().filter(p=>!ids.includes(p.id));
+  const hv=G.allyV&&G.allyV[cur.id];
+  return `<div class="panel"><h2>临时结盟</h2><p>${G.h>1?cur.name+'，':''}你与 ${other.name} 都是本队最后一人，${third.map(p=>p.name).join('、')} 那队还有 2 人。若你们两人都同意，${G.gen?'到下一次可重选副将的阶段前':'到本阶段结束'}按同一队处理（双将杀、同伴护航、暗号都对盟友生效，对第三队也一样），第三队每人立刻获得补偿。</p><p class="mute">你的选择是秘密的；只公布「成立」或「没成立」，不公布谁拒绝。盟友死亡或第三队被淘汰时同盟立刻解除，之后两人仍要互相对战。</p>${hv!=null?'<p class="mute">已选择，等待其他人…</p>':`<div class="row"><button class="main" data-a="allyvote" data-v="1">同意结盟</button><button data-a="allyvote" data-v="0">不结盟</button></div>`}</div>`;
+}
+function sigHTML(cur){
+  if(!canSig(cur.id))return '';
+  const mate=G.players[mateOf(cur.id)],ms=G.sig[mate.id],my=G.sig[cur.id];
+  let h=`<div class="panel"><b>暗号</b> <span class="mute">只发给${isAlly(cur.id)?'盟友':'队友'} ${mate.name}，每回合一次</span>`;
+  if(ms!=null)h+=`<div class="row"><span class="ok">${isAlly(cur.id)?'盟友':'队友'}暗号：${SIGS[ms]}</span></div>`;
+  if(my!=null)h+=`<div class="row mute">你已发送：${SIGS[my]}</div>`;
+  else h+=`<div class="row">${SIGS.map((t,i)=>`<button data-a="sig" data-v="${i}">${t}</button>`).join('')}</div>`;
+  return h+'</div>';
+}
 function spyHTML(cur){
   if(G.mode!=='strat')return '';
   const left=cur.spy;
@@ -780,17 +1018,19 @@ function discRows(){
 function nextOnline(){
   const hs=humansAlive(),done=hs.filter(p=>G.ready&&G.ready[p.id]).length,me=G.ready&&G.ready[NET.seat];
   const lab=G.gen?(G.round>=G.N?'本阶段结束，整备下一阶段':'下一回合'):G.players.every(p=>p.hp<=0||!p.hand.length)?'重洗发牌，进入下一阶段':'下一回合';
+  if(!hs.length)return NET.role==='host'?`<button class="main" data-a="next">观战：${lab}</button>`:'<span class="mute">所有真人都已出局，等待房主继续观战。</span>';
   if(G.players[NET.seat].hp<=0)return `<span class="mute">你已出局，观战中。等待其他玩家确认（${done}/${hs.length}）。</span>`;
   return me?`<button class="main" disabled>已确认，等待其他玩家（${done}/${hs.length}）</button>`:`<button class="main" data-a="next">${lab}（${done}/${hs.length} 已确认）</button>`;
 }
 function gameHTML(){
   const on=ONL(),r=G.result,duel=preSuit(),solo=G.h===1,spy=G.mode==='spy';
-  const cur=['pick','gsetup','gswap','groster','gdep'].includes(G.phase)&&G.queue.length?(on?(G.queue.includes(NET.seat)?G.players[NET.seat]:null):G.players[G.queue[0]]):null;
+  const cur=['pick','gsetup','gswap','groster','gdep','ally'].includes(G.phase)&&G.queue.length?(on?(G.queue.includes(NET.seat)?G.players[NET.seat]:null):G.players[G.queue[0]]):null;
   const sq=G.phase==='suit'?G.players[G.suitQueue[0]]:null;
   const shownStrong=r?G.used:G.strong;
+  const vid=on?NET.seat:(solo?0:(cur&&!G.pass?cur.id:null));
   const players=G.players.map(p=>{
     const op=G.mode==='open'&&p.hp>0?`<div class="disc">${p.hand.filter(c=>p.shown.includes(c.u)).map(chip).join('')||'<span>无公开牌</span>'}</div>`:'';
-    return `<div class="panel pl ${p.hp<=0?'out':''} ${r&&r.winners.includes(p.id)?'win':''}"><b>${p.name}</b> ${!r&&!duel&&G.leader===p.id&&p.hp>0?'<span class="mute">先亮牌</span>':''}
+    return `<div class="panel pl ${p.hp<=0?'out':''} ${r&&r.winners.includes(p.id)?'win':''}"><b>${p.name}</b>${G.teams?` <span class="tm tm${bt(p.id)}">${TMN[bt(p.id)]}${vid!=null&&p.id!==vid&&teamOf(p.id)===teamOf(vid)?(isAlly(p.id)?'·盟友':'·队友'):''}${isAlly(p.id)?'·同盟':''}</span>`:''} ${!r&&!duel&&G.leader===p.id&&p.hp>0?'<span class="mute">先亮牌</span>':''}
     ${hpBlock(p,r)}
     <div class="mute">${p.hp>0?`余 ${p.hand.length} 张${spy?`｜开局红 ${p.red}`:''}${G.mode==='strat'?`｜谍报 ${p.spy}`:''}`:'已淘汰'}</div>${op}${G.gen?genLine(p):''}</div>`}).join('');
   const seat=(id,h)=>`<div class="seat">${h}<span>${G.players[id].name}</span></div>`;
@@ -799,6 +1039,10 @@ function gameHTML(){
   else table='<span class="mute">'+(G.leader!=null&&!duel&&G.players[G.leader].hp>0?G.players[G.leader].name+' 是上回合唯一赢家：先亮牌。':'大家秘密出牌中')+'</span>';
   let action='';
   if(G.gen&&G.phase.charAt(0)==='g'){action=cur?genAction(cur):(on?'<div class="panel mute">等待其他玩家…</div>':'')}
+  else if(G.phase==='ally'){
+    if(cur)action=G.pass?passHTML(cur,'请秘密选择是否结盟'):allyPanel(cur);
+    else action='<div class="panel mute">临时结盟：等待孤军玩家秘密选择…</div>';
+  }
   else if(G.phase==='pick'){
     if(cur){
       if(G.pass)action=passHTML(cur,'轮到出牌');
@@ -807,7 +1051,7 @@ function gameHTML(){
         action=`<div class="row mute">${G.h>1?cur.name+'，':''}请选一张牌${G.leader===cur.id&&!duel?'。你是唯一赢家，这张牌会先公开':''}</div>`
           +(need?`<div class="row"><span>鬼牌花色：</span>${jokerSuits(c).map(s=>`<button data-a="suit" data-v="${s}" class="${view.suit===s?'main':''}">${SYM[s]}</button>`).join('')}</div>`:'')
           +`<div class="row"><button class="main" data-a="commit" ${!c||need&&!view.suit?'disabled':''}>${c?'出牌：'+label(c):'先点选一张手牌'}</button></div>`
-          +spyHTML(cur);
+          +spyHTML(cur)+sigHTML(cur);
       }
     }else action=G.queue.length?'<div class="panel mute">等待其他玩家出牌…</div>':(on&&NET.role==='guest'?'<div class="panel mute">等待房主继续…</div>':'<div class="row"><button class="main" data-a="spectate">观战：AI 出下一回合</button></div>');
   }else if(G.phase==='suit'){
@@ -832,7 +1076,7 @@ function gameHTML(){
   const track=solo&&G.mode==='strat'?intelBody(0,false):'';
   const test=solo?`${G.mode==='strat'?`<details class="panel" id="dk"><summary>谍报记录（测试专用）</summary><p class="mute">测试版才有：持续记录本阶段偷看过的牌，并划去已打出的。正式游戏要靠自己记忆。</p>${track||'<p class="mute">本阶段还没有谍报情报。</p>'}</details>`:''}<details class="panel" id="dt"><summary>AI 剩余手牌（测试专用）</summary><p class="mute">正式游戏不公开。</p>${G.players.slice(1).map(p=>`<div class="disc"><b>${p.name}</b>（红 ${p.hand.filter(isRed).length}）${p.hand.map(chip).join('')}</div>`).join('')}</details>`:'';
   return `<div class="top"><h1>猜心三国扑克</h1><div class="row">${G.h>1?`<button data-a="snd">提示音：${cfg.sound?'开':'关'}</button>`:''}${on&&NET.role==='guest'?'':`<button data-a="quit">${view.confirmNew?'再点一次放弃本局':'新对局'}</button>`}</div></div>
-  <div class="row"><span>第 ${G.stage} 阶段 · 第 ${G.round}/${G.gen?G.N:9} 回合 · 存活 ${alive().length} 人 · ${G.mode==='spy'?'红营间谍':G.mode==='open'?'明战':G.mode==='general'?'大将战':'谍报战略'}${G.h>1?(on?' · 联机，你是 '+G.players[NET.seat].name:' · 同机轮流'):''}</span>${G.gen?'':`<span class="panel ${shownStrong.type==='none'?'':'strong'} ${shownStrong.type==='overlord'?'ov':shownStrong.type!=='none'?'nm':''}" style="padding:2px 10px;margin-left:auto">${r?'本回合':''} ${strongText(shownStrong)}${weakText(shownStrong)}</span>`}</div>
+  <div class="row"><span>第 ${G.stage} 阶段 · 第 ${G.round}/${G.gen?G.N:9} 回合 · 存活 ${alive().length} 人${G.teams?(NT()===3?'（2 对 2 对 2 组队）':'（2 对 2 组队）'):''}${G.ally?'（临时结盟：'+G.ally.ids.map(i=>G.players[i].name).join('、')+'）':''} · ${G.mode==='spy'?'红营间谍':G.mode==='open'?'明战':G.mode==='general'?'大将战':'谍报战略'}${G.h>1?(on?' · 联机，你是 '+G.players[NET.seat].name:' · 同机轮流'):''}</span>${G.gen?'':`<span class="panel ${shownStrong.type==='none'?'':'strong'} ${shownStrong.type==='overlord'?'ov':shownStrong.type!=='none'?'nm':''}" style="padding:2px 10px;margin-left:auto">${r?'本回合':''} ${strongText(shownStrong)}${weakText(shownStrong)}</span>`}</div>
   <div class="players">${players}</div>
   ${(G.spyLog||[]).length?`<div class="panel mute">谍报：${G.spyLog.map(s=>G.players[s.by].name+' → '+s.to.map(t=>G.players[t].name).join('、')).join('；')}</div>`:''}
   <div class="panel table">${table}</div>
@@ -976,6 +1220,8 @@ function viewFor(seat){
   g.plays=g.plays.map(x=>(x.id===seat||x.pub||g.revealed)?x:{id:x.id,card:hid(),suit:null});
   if(g.unused)g.unused=g.unused.map(hid);
   g.intel=g.intel&&g.intel[seat]?{[seat]:g.intel[seat]}:{};
+  g.sig=g.teams?Object.fromEntries(Object.entries(g.sig||{}).filter(([k])=>+k===seat||+k===mateOf(seat))):{};
+  if(g.allyV)g.allyV=Object.fromEntries(Object.entries(g.allyV).filter(([k])=>+k===seat));
   g.log=g.log.slice(0,80);
   return g;
 }
@@ -1000,7 +1246,7 @@ function onHostMsg(slot,m){
     render();
   }
 }
-const REMOTE=new Set(['commit','late','next','spygo','gconf','gros','gswapgo','gskip','gdepset','gdepkeep']);
+const REMOTE=new Set(['allyvote','sig','commit','late','next','spygo','gconf','gros','gswapgo','gskip','gdepset','gdepkeep']);
 const LOCALUI=new Set(['pick','suit','setg','setd','rostog','spyt','spyopen','snd']);
 function gAct(a,v){
   if(REMOTE.has(a)){if(NET.dc&&NET.dc.readyState==='open')NET.dc.send(JSON.stringify({t:'act',a,v,view:{sel:view.sel,suit:view.suit,spyT:view.spyT,g:view.g,ros:view.ros}}))}
@@ -1046,7 +1292,7 @@ function simCalcHTML(){
   if(S.gm)return simGMHTML();
   const n=S.n,duel=n===2&&S.duel,C=simCompute(),res=C.res;
   const sOpt=v=>['S','H','C','D'].map(s=>opt(s,SYM[s],s===v)).join('');
-  const stOpts=[['none','无强势花色'],['normal','一般强势'],...(duel?[]:[['overlord','霸王强势']])];
+  const stOpts=[['none','无强势花色'],['normal','强势'],...(duel?[]:[['overlord','霸王强势']])];
   const rows=Array.from({length:n},(_,i)=>{
     const c=S.cards[i],j=c.t==='B'||c.t==='R',p=C.plays[i],won=res.winners.includes(i);
     return `<div class="sr"><b>玩家${i+1}</b>
@@ -1159,7 +1405,7 @@ function boardNorm(){
   return `<div class="panel form"><label>初始 HP（回复上限为两倍：${B.init*2}）${bnum('init',B.init,1,50)}</label>
   <label>血量显示${bsel('tr',B.tr?1:0,[[0,'HP'],[1,'兵力（1 HP = 1000 兵力）']])}</label>
   <div class="row"><label>阶段${bnum('stage',B.stage,1,99)}</label><label>回合（1–9）${bnum('round',B.round,1,9)}</label></div>
-  <label>当前强势状态${bsel('st',B.st,[['none','无强势花色'],['normal','一般强势'],['overlord','霸王强势']])}</label>
+  <label>当前强势状态${bsel('st',B.st,[['none','无强势花色'],['normal','强势'],['overlord','霸王强势']])}</label>
   ${B.st!=='none'?`<label>强势花色${bsel('s1',B.s1,KS4())}</label>`:''}
   ${B.st==='overlord'?`<span class="mute">霸王 ${SYM[B.s1]} 的弱势花色是 ${SYM[BEATS[B.s1]]}。</span>`:''}
   ${n>2?`<label>先亮牌的玩家（上回合唯一赢家）${bsel('lead',B.lead,[['','无'],...Array.from({length:n},(_,i)=>[String(i),'玩家'+(i+1)])])}</label>`:''}</div>${rows}
@@ -1198,12 +1444,12 @@ function readSetup(){
   const g=id=>document.getElementById(id), n=+g('n').value, names=[];
   const gv=(id,d)=>{const e=g(id);return e?e.value:d};
   for(let i=0;i<6;i++){const e=g('nm'+i);names[i]=e?e.value:(cfg.names[i]||'')}
-  return{n,h:+g('h').value,mode:g('mode').value,openN:Math.min(9,Math.max(0,parseInt(gv('on',cfg.openN))||0)),sound:g('snd').value==='1',spyN:Math.min(10,Math.max(1,parseInt(gv('sp',cfg.spyN))||3)),hp:Math.min(50,Math.max(1,parseInt(gv('hp',cfg.hp))||5)),troops:gv('tr',cfg.troops?'1':'0')==='1',firstN:Math.min(7,Math.max(3,parseInt(gv('fn',cfg.firstN))||3)),capN:7,genHp:Math.min(3,Math.max(1,parseInt(gv('gh',cfg.genHp))||1)),names};
+  return{n,h:+g('h').value,mode:g('mode').value,openN:Math.min(9,Math.max(0,parseInt(gv('on',cfg.openN))||0)),sound:g('snd').value==='1',spyN:Math.min(10,Math.max(1,parseInt(gv('sp',cfg.spyN))||3)),hp:Math.min(50,Math.max(1,parseInt(gv('hp',cfg.hp))||5)),troops:gv('tr',cfg.troops?'1':'0')==='1',firstN:Math.min(7,Math.max(3,parseInt(gv('fn',cfg.firstN))||3)),capN:7,genHp:Math.min(3,Math.max(1,parseInt(gv('gh',cfg.genHp))||1)),team:gv('tm',cfg.team?'1':'0')==='1'&&(n===4||n===6),ally:gv('al',cfg.ally?'1':'0')==='1',tmc:+gv('tc',cfg.tmc||0)||0,rg:gv('rg',cfg.rg?'1':'0')==='1',rgN:Math.min(5,Math.max(1,parseInt(gv('rn',cfg.rgN))||1)),rgG:Math.min(10,Math.max(3,parseInt(gv('rgg',cfg.rgG))||5)),names};
 }
 document.addEventListener('change',e=>{
   if(screen==='setup'&&document.getElementById('n')){
     cfg=readSetup();save();
-    if(e.target.id==='n'||e.target.id==='h'||e.target.id==='mode')render();
+    if(e.target.id==='n'||e.target.id==='h'||e.target.id==='mode'||e.target.id==='tm'||e.target.id==='rg')render();
     return;
   }
   const eb=e.target.closest('[data-b]');
@@ -1245,12 +1491,12 @@ document.addEventListener('click',e=>{
   const a=b.dataset.a,v=b.dataset.v;
   if(a!=='quit')view.confirmNew=false;
   if(['pick','rostog','setg','setd','suit','spyt','spyopen'].includes(a))sfx('tap');
-  else if(['commit','gconf','gros','gswapgo','gskip','gdepset','gdepkeep','late','spygo','ready','next'].includes(a))sfx('ok');
+  else if(['allyvote','commit','gconf','gros','gswapgo','gskip','gdepset','gdepkeep','late','spygo','ready','next'].includes(a))sfx('ok');
   if(NET.role==='guest'&&NET.started){gAct(a,v);render();return}
   doAct(a,v);render();
 });
-const PHASEOF={commit:['pick'],spygo:['pick'],late:['suit'],setg:['gsetup'],setd:['gsetup'],gconf:['gsetup'],rostog:['groster'],gros:['groster'],gswapgo:['gswap'],gskip:['gswap'],gdepset:['gdep'],gdepkeep:['gdep'],next:['result']};
-const NEEDQ=['commit','setg','setd','gconf','rostog','gros','gswapgo','gskip','gdepset','gdepkeep','spygo'];
+const PHASEOF={allyvote:['ally'],sig:['pick','groster'],commit:['pick'],spygo:['pick'],late:['suit'],setg:['gsetup'],setd:['gsetup'],gconf:['gsetup'],rostog:['groster'],gros:['groster'],gswapgo:['gswap'],gskip:['gswap'],gdepset:['gdep'],gdepkeep:['gdep'],next:['result']};
+const NEEDQ=['allyvote','sig','commit','setg','setd','gconf','rostog','gros','gswapgo','gskip','gdepset','gdepkeep','spygo'];
 function doAct(a,v){
   if(ONL()&&NEEDQ.includes(a)&&!G.queue.includes(qid()))return;
   if(ONL()&&PHASEOF[a]&&!PHASEOF[a].includes(G.phase))return;
@@ -1286,24 +1532,27 @@ function doAct(a,v){
   else if(a==='gros'){const p=G.players[qid()];if(gOk(p,view.ros)){p.roster=view.ros.slice();p.lastGen=p.roster.includes(p.genU);gAdv(gBeginStage)}}
   else if(a==='gswapgo'){
     const p=G.players[qid()],c=p.hand[view.sel];
-    if(c&&c.u!==p.genU&&c.u!==p.depU){
+    if(c&&canSwap(p,c)){
       p.hand.splice(view.sel,1);
       if(!G.unused.length&&G.dead.length){G.unused=shuffle(G.dead);G.dead=[]}
       const nc=G.unused.length?G.unused.pop():c;
       if(nc!==c)G.unused.splice(rnd(G.unused.length+1),0,c);
       p.hand.push(nc);sortHand(p.hand);p.recruit=[nc.u];log(p.name+' 在野换将：换出 1 张，登用 1 张。');
-      gAdv(gPrep);
+      gAdv(gSwapNext);
     }
   }
-  else if(a==='gskip')gAdv(gPrep);
+  else if(a==='gskip')gAdv(gSwapNext);
   else if(a==='gdepset'){const p=G.players[qid()],c=p.hand[view.sel];if(c&&!c.joker&&c.u!==p.genU){p.depU=c.u;p.depC=Object.assign({},c);log(p.name+' 重新任命副将：'+label(c));gAdv(gRosterPhase)}}
   else if(a==='gdepkeep'){const p=G.players[qid()];if(gDepAlive(p))gAdv(gRosterPhase)}
+  else if(a==='allyvote'){const id=qid();if(G.phase==='ally'&&G.queue.includes(id)){G.allyV[id]=+v?1:0;qdone(id);if(G.queue.length)setPass(G.h>1);else finishAlly();save()}}
   else if(a==='commit')commit();
+  else if(a==='sig'){const id=qid();if(canSig(id)&&G.sig[id]==null&&+v>=0&&+v<SIGS.length){G.sig[id]=+v;save()}}
   else if(a==='spectate'){if(!ONL()||NET.role==='host')finishPlays()}
   else if(a==='late'){if(!ONL()||G.suitQueue[0]===qid())lateSuit(v)}
   else if(a==='next'){
     if(ONL()){
       if(G.phase!=='result'||G.over)return;
+      if(!humansAlive().length){if(NET.role==='host')next();return}
       G.ready=G.ready||{};G.ready[qid()]=1;
       if(humansAlive().every(p=>G.ready[p.id])){G.ready={};next()}
     }else next();
