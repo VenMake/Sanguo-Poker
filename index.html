@@ -4,6 +4,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;600&display=swap">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="猜心三国">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#17262b">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 html,body{overscroll-behavior:none}
@@ -328,11 +332,25 @@ let cfg={n:4,h:1,hp:5,mode:'spy',openN:7,spyN:3,sound:true,names:[],troops:false
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s){cfg=Object.assign(cfg,s.cfg||{});G=s.G||null;if(G)screen='game'}}catch(e){}
 const save=()=>{if(NET.role==='guest')return;try{localStorage.setItem(KEY,JSON.stringify({cfg,G}))}catch(e){}};
 let ac=null;
+(function(){
+  let sa=null;
+  const wav=()=>{const n=4000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
+    w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+    return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))};
+  const un=()=>{try{
+    if(navigator.audioSession)navigator.audioSession.type='playback';
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state!=='running')ac.resume();
+    const s=ac.createBufferSource();s.buffer=ac.createBuffer(1,1,22050);s.connect(ac.destination);s.start(0);
+    if(!navigator.audioSession){if(!sa){sa=document.createElement('audio');sa.src=wav();sa.loop=true;sa.setAttribute('playsinline','');sa.volume=.01}sa.play().catch(()=>{})}
+  }catch(e){}};
+  ['touchstart','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,un,{passive:true}));
+})();
 function chime(kind){
   if(!cfg.sound)return;
   try{
     ac=ac||new (window.AudioContext||window.webkitAudioContext)();
-    if(ac.state==='suspended')ac.resume();
+    if(ac.state!=='running')ac.resume();
     const t=ac.currentTime;
     (kind==='result'?[[523,0],[659,.15],[784,.3],[1047,.45]]:[[660,0],[880,.18]]).forEach(([f,d])=>{
       const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;
@@ -345,7 +363,7 @@ function sfx(kind){
   if(!cfg.sound)return;
   try{
     ac=ac||new (window.AudioContext||window.webkitAudioContext)();
-    if(ac.state==='suspended')ac.resume();
+    if(ac.state!=='running')ac.resume();
     const T=(f,d,len,type,v,f2)=>{const t=ac.currentTime+d,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
       if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+len);
       g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+len);
@@ -1657,6 +1675,7 @@ function doAct(a,v){
 }
 
 /* ===== 全屏 / 防误触 ===== */
+if(!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)))
 {
   const de=document.documentElement,fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
   const canFs=!!(de.requestFullscreen||de.webkitRequestFullscreen);
