@@ -1,7 +1,7 @@
 <title>猜心三国扑克</title>
 <meta name="claude:search" content="猜心三国扑克：单人对战随机 AI 的三国主题猜心扑克网页游戏。支持3至6人局与双人决斗，可同一台手机轮流玩，含红营间谍、明战、谍报战略与大将战四种模式，以及能自己摆牌查看结算的模拟模式。也可叫三国扑克、Guess Mind Three Kingdoms card game。">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;600&family=Ma+Shan+Zheng&display=swap">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="猜心三国">
@@ -114,6 +114,67 @@ body.ovl::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:5
 @keyframes pfo{0%,100%{box-shadow:none}25%{box-shadow:0 0 0 3px #ffb43a,0 0 22px rgba(255,60,40,.85);translate:-6px 0}50%{translate:5px 0}75%{translate:-3px 0}}
 @keyframes pfg{0%,100%{box-shadow:none}35%{box-shadow:0 0 0 2px #4fe0a0,0 0 16px rgba(60,230,160,.65)}}
 @media (prefers-reduced-motion:reduce){.panel.pl[class*=pf-]{animation:none}}
+
+/* ===== 三国风主页（v0.61）===== */
+body.hmb{--bg:#0e1b1c;--panel:#162829;--fg:#f0e8d6;--mute:#9db1ad;--line:#35514f;--accent:#dba84f;--accent-fg:#1c1307;--seal:#a32a22;--seal2:#7d1d18;color-scheme:dark;
+ background:radial-gradient(120% 60% at 50% -8%,#27443f 0,transparent 62%),linear-gradient(#0b1718,#10211f 70%,#0b1718);background-attachment:fixed}
+body.hmb::after{content:"";position:fixed;left:0;right:0;bottom:0;height:34vh;pointer-events:none;z-index:0;opacity:.55;
+ background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 200' preserveAspectRatio='none'><path d='M0 200V120Q60 70 120 110T240 90T360 120T480 80T600 110V200Z' fill='%231a3130'/><path d='M0 200V150Q80 110 160 145T320 130T480 150T600 125V200Z' fill='%23122423'/></svg>") bottom/100% 100% no-repeat}
+body.hmb main{position:relative;z-index:1}
+body.hmb .panel{border-color:#3d5b58;border-radius:6px;background:rgba(22,40,41,.92)}
+body.hmb h1,body.hmb h2,body.hmb h3{color:#f3dfae}
+body.hmb select,body.hmb input[type=number],body.hmb input[type=text]{background:#0f1f20;border-color:#3d5b58}
+body.hmb button{background:#1a2f30;border-color:#446562}
+body.hmb button.main{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.hm{display:flex;flex-direction:column;gap:14px}
+.hm-ban{text-align:center;padding:26px 0 8px;display:grid;justify-items:center;gap:8px}
+.hm-ban h1{font-family:"Ma Shan Zheng","Noto Serif SC",serif;font-size:clamp(30px,9.6vw,54px);font-weight:400;letter-spacing:.06em;white-space:nowrap;line-height:1.1;background:linear-gradient(#ffe9a8,#d9a441 60%,#a8741f);-webkit-background-clip:text;background-clip:text;color:transparent!important;filter:drop-shadow(0 3px 0 #0008)}
+.hm-seal{width:58px;height:58px;background:var(--seal);color:#f7e4b4;display:grid;place-content:center;font-family:"Ma Shan Zheng","Noto Serif SC",serif;font-size:22px;line-height:1.05;text-align:center;border-radius:4px;transform:rotate(-5deg);box-shadow:inset 0 0 0 2px #e9b9a0aa,0 3px 0 #0006;letter-spacing:0}
+.hm-sub{color:var(--mute);letter-spacing:.35em;font-size:13px;padding-left:.35em}
+.hm-rule{display:flex;align-items:center;gap:10px;color:var(--accent);width:min(280px,70%)}
+.hm-rule::before,.hm-rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--accent))}.hm-rule::after{transform:scaleX(-1)}
+.hm-menu{display:grid;gap:12px}
+.hm-btn{display:grid;gap:2px;text-align:left;padding:14px 18px;border-radius:5px;border:1px solid #5a7c78;background:#14292a;min-height:62px;position:relative}
+.hm-btn b{font-family:"Noto Serif SC",serif;font-size:20px;letter-spacing:.14em;color:#f3dfae}
+.hm-btn span{font-size:13px;color:var(--mute)}
+.hm-btn.big{background:linear-gradient(180deg,var(--seal),var(--seal2));border-color:#d9a441;box-shadow:inset 0 0 0 3px #00000022,inset 0 0 0 4px #d9a44155,0 4px 0 #0007;min-height:78px}
+.hm-btn.big b{font-size:24px;color:#ffe9b8}.hm-btn.big span{color:#f0cfc2}
+.hm-btn:active{transform:translateY(2px)}
+.hm-duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hm-foot{text-align:center;color:var(--mute);font-size:12px;padding-top:6px}
+.hm-top{display:flex;align-items:center;gap:12px}
+.hm-top h1{font-family:"Ma Shan Zheng","Noto Serif SC",serif;font-weight:400;font-size:34px;letter-spacing:.12em}
+.hm-mc{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:center;text-align:left;padding:14px;min-height:96px;border-radius:5px;border:1px solid #5a7c78;background:#14292a;width:100%}
+.hm-mc .gl{width:64px;height:64px;display:grid;place-content:center;background:var(--seal);color:#f7e4b4;font-family:"Ma Shan Zheng","Noto Serif SC",serif;font-size:40px;border-radius:4px;box-shadow:inset 0 0 0 2px #e9b9a0aa;transform:rotate(-3deg)}
+.hm-mc.t2 .gl{background:#255a7a}.hm-mc.t3 .gl{background:#2d6a43}
+.hm-mc b{font-family:"Noto Serif SC",serif;font-size:21px;letter-spacing:.12em;color:#f3dfae;display:block}
+.hm-mc p{margin:2px 0 6px;color:#cfd8d2;font-size:14px}
+.hm-tags{display:flex;gap:6px;flex-wrap:wrap}.hm-tags i{font-style:normal;font-size:12px;border:1px solid #5a7c78;border-radius:10px;padding:0 8px;color:var(--mute)}
+.hm-pre{display:flex;gap:8px;flex-wrap:wrap}
+.hm-pre button{border-radius:18px;padding:6px 16px}
+.hm-pre button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+.hm-go{width:100%;padding:14px;font-size:20px;font-family:"Noto Serif SC",serif;letter-spacing:.3em;background:linear-gradient(180deg,var(--seal),var(--seal2))!important;color:#ffe9b8!important;border-color:#d9a441!important;border-radius:5px;box-shadow:inset 0 0 0 3px #00000022,0 4px 0 #0007}
+body.hmb details.hm-adv>summary{font-size:16px;color:#f3dfae}
+.hm-tabs{display:flex;gap:8px}.hm-tabs button{flex:1;border-radius:18px}.hm-tabs button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+.hm-set{display:flex;justify-content:space-between;align-items:center;gap:12px}
+/* 图解（规则页）*/
+.gd{--gbg:#12232b;--gpanel:#1b3340;--gink:#f3efe6;--gmute:#9fb3bb;--ggold:#f0bf5a;--gred:#e2574c;--ggrn:#6fcf97;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.gd .pg{min-width:0;background:var(--gbg);color:var(--gink);border-radius:8px;padding:22px 18px;display:flex;flex-direction:column;gap:14px;max-width:540px;width:100%;margin:0 auto;border:1px solid #2e4a58}
+.gd .tag{font-size:13px;letter-spacing:.12em;color:var(--ggold);font-weight:700}.gd .tag.adv{color:#8fd3ff}
+.gd h1{font-size:26px;line-height:1.25;font-weight:900;font-family:"Noto Sans SC",sans-serif;letter-spacing:0;color:var(--gink)}
+.gd h2{font-size:17px;color:var(--ggold);font-weight:700;font-family:"Noto Sans SC",sans-serif}
+.gd p,.gd li{font-size:15px;line-height:1.65;margin:0}
+.gd .sub{color:var(--gmute);font-size:14px}
+.gd .box{background:var(--gpanel);border-radius:10px;padding:13px 14px;display:flex;flex-direction:column;gap:8px}
+.gd .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-start}
+.gd .c{width:44px;height:62px;border-radius:6px;background:#fbf8f1;color:#1a1a1a;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:19px;line-height:1.1;box-shadow:0 2px 0 #0006}
+.gd .c.r{color:#c9312b}.gd .c i{font-style:normal;font-size:20px}.gd .c.j{font-size:15px}
+.gd .c.back{background:repeating-linear-gradient(45deg,#2f6f8f,#2f6f8f 6px,#27607d 6px,#27607d 12px);color:#fff;font-size:22px}
+.gd .vs{font-weight:900;color:var(--ggold);font-size:18px}.gd .win{color:var(--ggrn);font-weight:700}.gd .lose{color:var(--gred);font-weight:700}
+.gd .arrow{color:var(--ggold);font-weight:900;font-size:20px}
+.gd .num{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--ggold);color:#12232b;font-weight:900;align-items:center;justify-content:center;font-size:15px;flex:none}
+.gd .step{display:flex;gap:12px;align-items:flex-start}
+.gd b{color:var(--ggold)}.gd .chip{display:inline-block;padding:2px 9px;border-radius:12px;background:#0004;font-size:14px;font-weight:700}
 </style>
 <main id="app"></main>
 <script>
@@ -293,6 +354,7 @@ function sortHand(h){
   const k=c=>c.joker?(c.joker==='B'?400:401):SUITS.indexOf(c.suit)*100+c.rank;
   return h.sort((x,y)=>k(x)-k(y));
 }
+const GUIDE={b:["<section class=\"pg\" id=\"b1\"><div class=\"tag \">入门 1／5</div><h1>先搞懂：这游戏在玩什么？</h1>\n<p>每回合大家<b>同时</b>各出一张牌，牌大的赢，输的人<b>扣血</b>。血扣光就淘汰，最后站着的人获胜。</p>\n<div class=\"box\"><div class=\"step\"><span class=\"num\">1</span><p>每阶段发你 <b>9 张</b>牌，不补牌</p></div>\n<div class=\"step\"><span class=\"num\">2</span><p>每回合<b>秘密</b>选 1 张，大家一起亮</p></div>\n<div class=\"step\"><span class=\"num\">3</span><p>比大小，输家扣 <b>1 血</b></p></div>\n<div class=\"step\"><span class=\"num\">4</span><p>9 回合打完，牌全部重洗重发，<b>血量保留</b></p></div></div>\n<div class=\"row\" style=\"justify-content:center\"><div class=\"c back\">?</div><div class=\"c back\">?</div><div class=\"c back\">?</div><span class=\"arrow\">→</span><div class=\"c  \"><span>K</span><i>♠</i></div><div class=\"c r \"><span>5</span><i>♦</i></div><div class=\"c r \"><span>9</span><i>♥</i></div></div>\n<p class=\"sub\">先学会「怎么比大小」和「花色谁克谁」，就已经能玩了。强势花色、鬼牌、组队、大将战都留到进阶篇。</p></section>","<section class=\"pg\" id=\"b2\"><div class=\"tag \">入门 2／5</div><h1>牌的大小</h1>\n<div class=\"box\"><h2>数字牌</h2><div class=\"row\"><div class=\"c  \"><span>2</span><i>♠</i></div><div class=\"c r \"><span>5</span><i>♥</i></div><div class=\"c  \"><span>9</span><i>♣</i></div><div class=\"c r \"><span>10</span><i>♦</i></div></div><p>2～10 按牌面，<b>数字越大越强</b></p></div>\n<div class=\"box\"><h2>人头牌</h2><div class=\"row\"><div class=\"c  \"><span>J</span><i>♠</i></div><div class=\"c r \"><span>Q</span><i>♥</i></div><div class=\"c  \"><span>K</span><i>♣</i></div></div><p>J＝11　Q＝12　K＝13，比所有数字牌都大</p></div>\n<div class=\"box\"><h2>A 是特殊的</h2><div class=\"row\"><div class=\"c  \"><span>A</span><i>♠</i></div><span class=\"arrow\">→</span><div class=\"c r \"><span>J</span><i>♥</i></div><div class=\"c  \"><span>Q</span><i>♣</i></div><div class=\"c r \"><span>K</span><i>♦</i></div><div class=\"c j  \"><i>🃏</i>黑鬼</div></div><p>A 本身只有 <b>1</b>，但遇到 <b>J／Q／K／鬼牌必胜</b>；遇到 2～10 就很弱</p></div>\n<div class=\"box\"><h2>鬼牌</h2><div class=\"row\"><div class=\"c j  \"><i>🃏</i>黑鬼</div><div class=\"c j r \"><i>🃏</i>红鬼</div></div><p>赢 2～10，输给 J／Q／K／A</p></div></section>","<section class=\"pg\" id=\"b3\"><div class=\"tag \">入门 3／5</div><h1>花色克制：一个圈</h1>\n<p>四种花色首尾相连，<b>每个花色都克制下一个</b>。</p>\n<svg viewBox=\"0 0 484 330\" width=\"484\" style=\"align-self:center\">\n<defs><marker id=\"m\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0L10 5L0 10z\" fill=\"#f0bf5a\"></path></marker></defs>\n<g font-size=\"54\" font-weight=\"900\" text-anchor=\"middle\">\n<circle cx=\"242\" cy=\"52\" r=\"40\" fill=\"#fbf8f1\"></circle><text x=\"242\" y=\"72\" fill=\"#1a1a1a\">♠</text>\n<circle cx=\"410\" cy=\"165\" r=\"40\" fill=\"#fbf8f1\"></circle><text x=\"410\" y=\"185\" fill=\"#c9312b\">♥</text>\n<circle cx=\"242\" cy=\"278\" r=\"40\" fill=\"#fbf8f1\"></circle><text x=\"242\" y=\"298\" fill=\"#1a1a1a\">♣</text>\n<circle cx=\"74\" cy=\"165\" r=\"40\" fill=\"#fbf8f1\"></circle><text x=\"74\" y=\"185\" fill=\"#c9312b\">♦</text></g>\n<g stroke=\"#f0bf5a\" stroke-width=\"4\" fill=\"none\" marker-end=\"url(#gm)\">\n<path d=\"M280 70Q370 90 392 126\"></path><path d=\"M392 206Q370 250 280 268\"></path><path d=\"M204 268Q110 250 92 206\"></path><path d=\"M92 126Q110 90 204 70\"></path></g></svg>\n<div class=\"box\"><p>♠ 赢 ♥，♥ 赢 ♣，♣ 赢 ♦，♦ 赢 ♠</p><p class=\"sub\">记法：相邻的两种花色一定一红一黑，所以「颜色不同」才看克制。</p></div></section>","<section class=\"pg\" id=\"b4\"><div class=\"tag \">入门 4／5</div><h1>两个人对决怎么判？</h1>\n<div class=\"box\"><div class=\"step\"><span class=\"num\">1</span><p><b>颜色不同</b>（一红一黑）→ 看花色克制，点数不管</p></div>\n<div class=\"row\" style=\"justify-content:center\"><div class=\"c  \"><span>3</span><i>♠</i></div><span class=\"vs\">VS</span><div class=\"c r \"><span>K</span><i>♥</i></div></div><p style=\"text-align:center\"><span class=\"win\">♠3 赢</span>（♠ 克制 ♥，哪怕 K 更大）</p></div>\n<div class=\"box\"><div class=\"step\"><span class=\"num\">2</span><p><b>颜色相同</b>（都红或都黑）→ 比点数大小</p></div>\n<div class=\"row\" style=\"justify-content:center\"><div class=\"c  \"><span>9</span><i>♠</i></div><span class=\"vs\">VS</span><div class=\"c  \"><span>4</span><i>♣</i></div></div><p style=\"text-align:center\"><span class=\"win\">♠9 赢</span>（同为黑色，9 大于 4）</p></div>\n<div class=\"box\"><div class=\"step\"><span class=\"num\">3</span><p><b>同阵营又同点数</b> → 平局，谁也不扣血</p></div>\n<div class=\"row\" style=\"justify-content:center\"><div class=\"c r \"><span>7</span><i>♥</i></div><span class=\"vs\">VS</span><div class=\"c r \"><span>7</span><i>♦</i></div></div></div></section>","<section class=\"pg\" id=\"b5\"><div class=\"tag \">入门 5／5</div><h1>三人以上怎么判？</h1>\n<p class=\"sub\">多人局不是两两比，而是把所有牌放一起，按下面顺序看，<b>第一个能分出胜负的规则</b>说了算。</p>\n<div class=\"box\"><div class=\"step\"><span class=\"num\">1</span><p>只有<b>一种花色</b> → 点数最大者赢</p></div>\n<div class=\"step\"><span class=\"num\">2</span><p>有<b>两种花色、颜色不同</b> → 按克制，被克制的那种花色输</p></div>\n<div class=\"step\"><span class=\"num\">3</span><p>有<b>两种花色、颜色相同</b> → 各取该花色最大的一张，比点数</p></div>\n<div class=\"step\"><span class=\"num\">4</span><p><b>三种以上花色</b> → 数红黑人数，多的一边赢；一样多再比点数总和（J／Q／K／鬼＝10）；还一样就平局</p></div></div>\n<div class=\"box\"><h2>例子：三人出牌</h2><div class=\"row\" style=\"justify-content:center\"><div class=\"c  \"><span>8</span><i>♠</i></div><div class=\"c  \"><span>Q</span><i>♠</i></div><div class=\"c r \"><span>5</span><i>♥</i></div></div><p style=\"text-align:center\">两种花色、一黑一红 → ♠ 克制 ♥<br><span class=\"win\">出 ♠8、♠Q 的人赢</span>，<span class=\"lose\">出 ♥5 的人输</span></p></div>\n<p class=\"sub\">看完这 5 张，就可以开始玩了。遇到不懂的再翻进阶篇。</p></section>"],a:["<section class=\"pg\" id=\"a1\"><div class=\"tag adv\">进阶 1／6</div><h1>强势、霸王、弱势</h1>\n<p class=\"sub\">只在非大将战出现。它们让「赢了之后」的下一回合更刺激。</p>\n<div class=\"box\"><h2>怎么产生？（三、四种花色的回合）</h2><p>胜方阵营只有<b>一种花色</b> → 下一回合该花色是<b>霸王强势</b><br>胜方有<b>两种花色</b> → 人数多的那种成为<b>强势</b>；人数一样则没有</p></div>\n<div class=\"box\"><h2>下一回合，强势花色赢了会怎样？</h2><div class=\"row\"><span class=\"chip\">强势赢：输家扣 2 血</span><span class=\"chip\">霸王赢：输家扣 3 血</span></div><p>霸王被击败：该花色的输家也扣 2 血</p></div>\n<div class=\"box\"><h2>弱势花色</h2><p>霸王回合里被霸王花色克制的花色。赢了会<b>回血</b>：<br>霸王在场且你赢 → <span class=\"win\">+2 血</span>　霸王缺席你赢 → <span class=\"win\">+1 血</span>　平局 → <span class=\"win\">+1 血</span></p></div>\n<p class=\"sub\">回血上限是初始血量的 2 倍。全员同时淘汰的回合算平局，不扣血。</p></section>","<section class=\"pg\" id=\"a2\"><div class=\"tag adv\">进阶 2／6</div><h1>鬼牌怎么用？</h1>\n<div class=\"box\"><div class=\"row\"><div class=\"c j  \"><i>🃏</i>黑鬼</div><div class=\"c j r \"><i>🃏</i>红鬼</div></div><p>黑鬼可当 ♠ 或 ♣，红鬼可当 ♥ 或 ♦。<b>出牌后要选一个花色。</b></p></div>\n<div class=\"box\"><h2>什么时候选花色？</h2><p>多人局（3 人以上）：<b>亮牌后</b>再选，更灵活<br>只剩 2 人对决：<b>亮牌前</b>就要决定</p></div>\n<div class=\"box\"><h2>特殊情况</h2><p>两个人都出鬼牌 → 各扣 1 血<br>对决双方都只剩 1 血 → 平局</p></div>\n<div class=\"box\"><h2>先亮牌</h2><p>多人局里的<b>唯一赢家</b>，下一回合要先亮牌，对手看到后才出。只剩两人时不适用。</p></div></section>","<section class=\"pg\" id=\"a3\"><div class=\"tag adv\">进阶 3／6</div><h1>组队模式</h1>\n<div class=\"box\"><p><b>4 人</b>：2 对 2（默认 1·3 魏，2·4 蜀）<br><b>6 人</b>：2 对 2 对 2（魏／蜀／吴）<br>开局可改座位分队。一队两人都淘汰，该队出局，最后剩下的一队获胜。</p></div>\n<div class=\"box\"><h2>🛡 同伴护航</h2><p>本回合唯一赢家是你的队友时，<b>你输了也不扣血</b>。</p></div>\n<div class=\"box\"><h2>⚔ 双将杀</h2><p>没有强势／霸王花色时，同队两人出<b>相同点数</b>的牌（鬼牌也算）→ 该队获胜，其他队每人扣 1 血。</p><div class=\"row\" style=\"justify-content:center\"><div class=\"c  \"><span>7</span><i>♠</i></div><div class=\"c r \"><span>7</span><i>♦</i></div><span class=\"arrow\">→</span><span class=\"win\">本队赢</span></div></div>\n<div class=\"box\"><h2>例外</h2><p>两队时有一队只剩 1 人，或三队时有两队各剩 1 人，护航和双将杀<b>失效</b>。</p></div>\n<p class=\"sub\">队友可发固定暗号（联机或队友是 AI 时可用）。</p></section>","<section class=\"pg\" id=\"a4\"><div class=\"tag adv\">进阶 4／6</div><h1>大将战：基本玩法</h1>\n<p class=\"sub\">完全不同的玩法：没有血条，牌输了就「阵亡」。</p>\n<div class=\"box\"><div class=\"step\"><span class=\"num\">1</span><p>每人 <b>7 张</b>牌，先选 1 张<b>大将</b>、1 张<b>副将</b>（公开，不能是鬼牌）</p></div>\n<div class=\"step\"><span class=\"num\">2</span><p>每阶段选若干张出战，每回合秘密出 1 张，比大小规则同入门</p></div>\n<div class=\"step\"><span class=\"num\">3</span><p><span class=\"lose\">输的牌阵亡</span>；赢和平局的牌回手</p></div>\n<div class=\"step\"><span class=\"num\">4</span><p><b>大将阵亡即淘汰</b>，最后的人获胜</p></div></div>\n<div class=\"box\"><h2>阶段结束</h2><p>手里剩 7 张：可从在野换 1 张<br>剩 2～6 张：必须补 1 张<br>只剩 1 张：补 2 张</p></div>\n<div class=\"box\"><h2>回合数</h2><p>第 1 阶段（先锋战）默认 3 回合；之后＝全场最少手牌数（至少 3）。</p></div></section>","<section class=\"pg\" id=\"a5\"><div class=\"tag adv\">进阶 5／6</div><h1>大将战：副将与看破</h1>\n<div class=\"box\"><h2>副将</h2><p>副将在世时可代替大将出战，但<b>副将出战的下一阶段，大将必须出战</b>。副将阵亡后，每阶段都要出大将。<br>每第 <b>5、10…</b> 阶段开始前，可重新任命副将。</p></div>\n<div class=\"box\"><h2>大将血量（可设 1／2／3）</h2><p>2 血以上时，大将输了不会立刻阵亡，而是「负伤」。大将遇大将输了扣 2 血，其余扣 1 血。</p></div>\n<div class=\"box\"><h2>👁 看破：必死局的反击</h2><p>大将只剩 <b>1 血</b>、这回合出大将，而对手剩下的牌怎么出都赢他——这时你可以<b>猜对手这回合出的牌</b>。</p><p><span class=\"win\">猜中</span>：那张牌失效，大将不被攻击<br><span class=\"lose\">猜错</span>：照常结算</p><p>大将活下来 → 下回合<b>回 1 血并抽 1 张</b></p></div>\n<p class=\"sub\">2 对 1 时，落单的一方要猜对手的两张牌（不分顺序），猜中一张就能让那张失效。</p></section>","<section class=\"pg\" id=\"a6\"><div class=\"tag adv\">进阶 6／6</div><h1>其他模式与选项</h1>\n<div class=\"box\"><h2>🕵 情报类模式</h2><p><b>红营间谍</b>：每阶段公布各人红阵营张数<br><b>明战</b>：每阶段各人公开若干张手牌<br><b>谍报战略</b>：每阶段有 3 次机会，偷看对手一半的剩余手牌（只有你看得到）</p></div>\n<div class=\"box\"><h2>🤝 临时结盟（仅 6 人组队）</h2><p>两队各剩 1 人、第三队剩 2 人时，两位孤军秘密投票，只公布「成立」或「没成立」。成立则到本阶段结束按同一队算，第三队得到补偿。</p></div>\n<div class=\"box\"><h2>💚 定期恢复</h2><p>每隔几个阶段，幸存者回 1 血（大将战为阶段开始时回大将 1 血）。可设为<b>只恢复劣势玩家</b>，大将战还有<b>劣势救援</b>（手牌最少者多抽 1 张）。</p></div>\n<div class=\"box\"><h2>🎖 显示选项</h2><p>可把 HP 显示成兵力（1 血＝1000 兵力），只改显示，不影响规则。</p></div></section>"]};
 /* ===== 界面与流程 ===== */
 const NAMES={S:['郭嘉','庞德','徐晃','张辽','典韦','许褚','曹仁','贾诩','荀彧','夏侯渊','夏侯惇','王异','曹操'],
 H:['诸葛亮','姜维','马岱','魏延','马超','黄忠','赵云','徐庶','庞统','张飞','关羽','月英','刘备'],
@@ -328,6 +390,7 @@ const KEY='sgk-v25';
 let G=null, screen='setup', view={sel:null,suit:null,confirmNew:false,g:{g:null,d:null},ros:[],fx:[]};
 const NET={role:null,started:false,seat:0,slots:[],fx:[],inVal:'',myName:'',answer:'',dc:null,pc:null,status:'',err:'',vk:''};
 const FXQ=[];let ACT=null;
+let SP='home';const FIRST=(()=>{try{return !localStorage.getItem(KEY)}catch(e){return true}})();
 let cfg={n:4,h:1,hp:5,mode:'spy',openN:7,spyN:3,sound:true,names:[],troops:false,firstN:3,capN:7,genHp:1,team:false,ally:false,tmc:0,rg:0,rs:false,rgN:1,rgG:5};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s){cfg=Object.assign(cfg,s.cfg||{});G=s.G||null;if(G)screen='game'}}catch(e){}
 const save=()=>{if(NET.role==='guest')return;try{localStorage.setItem(KEY,JSON.stringify({cfg,G}))}catch(e){}};
@@ -1151,31 +1214,83 @@ function netPanel(){
   }
   return h+'</div>';
 }
+function kindOf(){return cfg.mode==='general'?'general':(cfg.team?'team':'classic')}
+function presetTarget(k){const g=cfg.mode==='general',t=cfg.team;const o={rg:0,rs:false,ally:false,firstN:3,genHp:1,n:t?4:(k==='novice'?3:4)};if(!g)o.hp=k==='novice'?7:5;if(k==='novice'&&!g)o.mode='spy';return o}
+function applyPreset(k){Object.assign(cfg,presetTarget(k));cfg.h=Math.min(cfg.h,cfg.n);save()}
+function presetOn(k){const o=presetTarget(k);return Object.keys(o).every(x=>cfg[x]===o[x])}
+function goSP(v){if(SP!==v){SP=v;try{history.pushState({sp:v},'')}catch(e){}}}
+const HMTITLE={classic:'经典对决',team:'组队战',general:'大将战'};
+function homeHTML(){
+  return `<div class="hm"><header class="hm-ban"><div class="hm-seal">猜心<br>三国</div><h1>猜心三国扑克</h1><div class="hm-rule">◆</div><div class="hm-sub">料敌先机　以牌定天下</div></header>
+  <nav class="hm-menu">
+   <button class="hm-btn big" data-a="sp" data-v="mode"><b>单机对战</b><span>一人对战 AI，或同一台手机轮流玩</span></button>
+   <button class="hm-btn big" data-a="sp" data-v="net"><b>联机对战</b><span>朋友用手机加入，扫码即可</span></button>
+   <div class="hm-duo"><button class="hm-btn" data-a="sp" data-v="rules"><b>规则图解</b><span>入门与进阶</span></button><button class="hm-btn" data-a="sp" data-v="set"><b>设置</b><span>音效、显示</span></button></div>
+   <button class="hm-btn" data-a="sim"><b>模拟模式</b><span>自己摆牌看结算，学规则或配合线下真牌</span></button>
+  </nav><div class="hm-foot">v0.61 三国风主页测试版</div></div>`;
+}
+function modeHTML(){
+  const mc=(k,cls,gl,t,d,tags)=>`<button class="hm-mc ${cls}" data-a="pickmode" data-v="${k}"><span class="gl">${gl}</span><span><b>${t}</b><p>${d}</p><span class="hm-tags">${tags.map(x=>`<i>${x}</i>`).join('')}</span></span></button>`;
+  return `<div class="hm"><div class="hm-top"><button data-a="sp" data-v="home">‹ 返回</button><h1>选择战局</h1></div>
+  <p class="mute">第一次玩？选「经典对决」，再点「新手局」。</p>
+  ${mc('classic','t1','斗','经典对决','各自为战，血量归零就淘汰，牌大者胜。',['2–6 人','入门'])}
+  ${mc('team','t2','盟','组队战','2 对 2 或 2 对 2 对 2，同伴护航、双将杀。',['4 或 6 人','进阶'])}
+  ${mc('general','t3','将','大将战','没有血条：选大将副将，输的牌阵亡。',['2–6 人','进阶'])}
+  </div>`;
+}
+function netPageHTML(){
+  return `<div class="hm"><div class="hm-top"><button data-a="sp" data-v="home">‹ 返回</button><h1>联机对战</h1></div>${netPanel()}</div>`;
+}
+function setPageHTML(){
+  return `<div class="hm"><div class="hm-top"><button data-a="sp" data-v="home">‹ 返回</button><h1>设置</h1></div>
+  <div class="panel hm-set"><span>音效<br><span class="mute">点牌、确认、开战与结束的声音</span></span><button data-a="snd" class="${cfg.sound!==false?'main':''}" aria-pressed="${cfg.sound!==false}">${cfg.sound!==false?'开':'关'}</button></div>
+  <div class="panel hm-set"><span>用兵力显示 HP<br><span class="mute">1 HP = 1000 兵力，只改显示，不影响规则</span></span><button data-a="trtog" class="${cfg.troops?'main':''}" aria-pressed="${!!cfg.troops}">${cfg.troops?'开':'关'}</button></div>
+  <p class="mute">iPhone 没声音时，请检查侧边的静音开关。</p></div>`;
+}
+let GT='b';
+function rulesPageHTML(){
+  const tab=(k,t)=>`<button data-a="gt" data-v="${k}" class="${GT===k?'on':''}">${t}</button>`;
+  return `<div class="hm"><div class="hm-top"><button data-a="sp" data-v="home">‹ 返回</button><h1>规则图解</h1></div>
+  <div class="hm-tabs">${tab('b','入门')}${tab('a','进阶')}${tab('f','完整文字')}</div>
+  ${GT==='f'?`<div class="panel"><ul>${RULES.replace(/^<ul>|<\/ul>$/g,'')}</ul></div>`:`<div class="gd">${GUIDE[GT].join('')}</div>`}</div>`;
+}
 function setupHTML(){
-  if(NET.role==='guest')return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.60 看破测试版</span></div>${netPanel()}`;
+  const VER='v0.61 三国风主页测试版';
+  if(NET.role==='guest')return `<div class="hm"><header class="hm-ban"><h1>猜心三国扑克</h1><div class="hm-sub">${VER}</div></header>${netPanel()}</div>`;
+  const sp=NET.role==='host'?'opts':SP;
+  if(sp==='home')return homeHTML();
+  if(sp==='mode')return modeHTML();
+  if(sp==='net')return netPageHTML();
+  if(sp==='set')return setPageHTML();
+  if(sp==='rules')return rulesPageHTML();
+  const kind=kindOf(),gen=kind==='general';
   const nmH=Array.from({length:cfg.n},(_,i)=>{const h=Math.min(cfg.h,cfg.n);return `<label for="nm${i}">${i<h?'真人':'AI'} 座位 ${i+1} 的名字<input id="nm${i}" type="text" maxlength="8" placeholder="${defName(i,h)}" value="${(cfg.names[i]||'').replace(/"/g,'&quot;')}"></label>`}).join('');
-  return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.60 看破测试版</span></div>
-  ${netPanel()}
-  <div class="panel form"><h2>开局设置</h2>
-  <label for="n">总人数<select id="n">${[2,3,4,5,6].map(n=>opt(n,n===2?'2 人（决斗模式）':n+' 人',n===cfg.n)).join('')}</select></label>
+  const nOpts=(kind==='team'?[4,6]:[2,3,4,5,6]);
+  const pre=presetOn('novice')?'novice':presetOn('std')?'std':'custom';
+  return `<div class="hm"><div class="hm-top">${NET.role==='host'?'':'<button data-a="sp" data-v="mode">‹ 返回</button>'}<h1>${HMTITLE[kind]}</h1></div>
+  ${NET.role==='host'?netPanel():''}
+  <div class="hm-pre"><button data-a="preset" data-v="novice" class="${pre==='novice'?'on':''}">新手局</button><button data-a="preset" data-v="std" class="${pre==='std'?'on':''}">标准局</button><button disabled class="${pre==='custom'?'on':''}">自定义</button></div>
+  <div class="panel form"><h2>基础设置</h2>
+  <label for="n">总人数<select id="n">${nOpts.map(n=>opt(n,n===2?'2 人（决斗模式）':n+' 人',n===cfg.n)).join('')}</select></label>
   <label for="h">真人玩家数<select id="h">${[1,2,3,4,5,6].map(n=>opt(n,n===1?'1 人（对战 AI）':n+' 人（同机轮流）',n===cfg.h)).join('')}</select><span class="mute">同机轮流时，其余座位由 AI 补上；轮到谁就把手机交给谁。</span></label>
-  <label for="mode">游戏模式<select id="mode">${opt('spy','红营间谍模式：每阶段公布红阵营张数',cfg.mode==='spy')}${opt('open','明战模式：每阶段公开部分手牌',cfg.mode==='open')}${opt('strat','谍报战略模式：用谍报偷看别人一半的手牌',cfg.mode==='strat')}${opt('general','大将战模式：选大将与副将，输家的牌阵亡',cfg.mode==='general')}</select></label>
-  ${cfg.team&&(cfg.n===4||cfg.n===6)?`<label for="tc">谁和谁一队（座位号）<select id="tc">${TMDESC[cfg.n].map((t,i)=>opt(i,t,(cfg.tmc||0)===i)).join('')}</select><span class="mute">真人玩家占前几个座位（联机时房主 1 号，朋友按连线顺序），想让两位真人同队就选对应的组合。</span></label>`:''}
+  ${gen?`<input type="hidden" id="mode" value="general">`:`<label for="mode">战法（情报规则）<select id="mode">${opt('spy','红营间谍：每阶段公布红阵营张数',cfg.mode==='spy')}${opt('open','明战：每阶段公开部分手牌',cfg.mode==='open')}${opt('strat','谍报战略：用谍报偷看别人一半的手牌',cfg.mode==='strat')}</select></label>`}
   ${cfg.n===4||cfg.n===6?`<label for="tm">队伍<select id="tm">${opt('0','个人战（各自为战）',!cfg.team)}${opt('1',cfg.n===4?'2 对 2 组队：1、3 号位魏队，2、4 号位蜀队':'2 对 2 对 2 组队：1、2 号位魏队，3、4 号位蜀队，5、6 号位吴队',!!cfg.team)}</select><span class="mute">组队规则见下方规则摘要。</span></label>`:''}
-  ${cfg.n===6&&cfg.team?`<label for="al">临时结盟<select id="al">${opt('0','关',!cfg.ally)}${opt('1','开：两队都只剩 1 人而第三队还有 2 人时，两位孤军可秘密选择是否结盟',!!cfg.ally)}</select></label>`:''}
+  ${cfg.team&&(cfg.n===4||cfg.n===6)?`<label for="tc">谁和谁一队（座位号）<select id="tc">${TMDESC[cfg.n].map((t,i)=>opt(i,t,(cfg.tmc||0)===i)).join('')}</select><span class="mute">真人玩家占前几个座位（联机时房主 1 号，朋友按连线顺序），想让两位真人同队就选对应的组合。</span></label>`:''}
   ${cfg.mode==='open'?`<label for="on">明战模式公开张数（0–9）<input id="on" type="number" min="0" max="9" value="${cfg.openN}"></label>`:''}
   ${cfg.mode==='strat'?`<label for="sp">谍报战略模式：每阶段每人谍报次数（1–10）<input id="sp" type="number" min="1" max="10" value="${cfg.spyN}"></label>`:''}
+  ${cfg.mode==='general'?'':`<label for="hp">初始 HP（1–50）<input id="hp" type="number" min="1" max="50" value="${cfg.hp}"><span class="mute">回复 HP 的上限是初始 HP 的两倍。</span></label>`}
+  </div>
+  <details class="panel hm-adv" id="adv"><summary>进阶设置</summary><div class="form" style="margin-top:10px">
+  ${cfg.n===6&&cfg.team?`<label for="al">临时结盟<select id="al">${opt('0','关',!cfg.ally)}${opt('1','开：两队都只剩 1 人而第三队还有 2 人时，两位孤军可秘密选择是否结盟',!!cfg.ally)}</select></label>`:''}
   ${cfg.mode==='general'?`<p class="mute">大将战：无 HP、无强势弱势花色；每人 7 张，输家的牌阵亡，大将阵亡即淘汰。</p><label for="fn">先锋战回合数（3–7）<input id="fn" type="number" min="3" max="7" value="${cfg.firstN}"><span class="mute">第 1 阶段打几回合；之后每阶段回合数 = 补牌后全场最少手牌数（不少于 3）。</span></label><label for="gh">大将血量<select id="gh">${opt('1','1 血（默认）：大将输了立刻阵亡',cfg.genHp===1)}${opt('2','2 血：第一次输变「负伤」，再输阵亡',cfg.genHp===2)}${opt('3','3 血：依次「轻伤」「重伤」，再输阵亡',cfg.genHp===3)}</select><span class="mute">2 血以上附加：同回合大将遇大将输了扣 2 血；其余输了扣 1 血。</span></label>`:`<label for="tr">血量显示<select id="tr">${opt('0','HP',!cfg.troops)}${opt('1','兵力（1 HP = 1000 兵力，只改显示）',!!cfg.troops)}</select></label>`}
-  <label for="snd">音效（点牌、确认、开战与结束；同机轮流时换人提示音）<select id="snd">${opt('1','开',cfg.sound!==false)}${opt('0','关',cfg.sound===false)}</select></label>
   <label for="rg">定期恢复<select id="rg">${opt('0','关',!cfg.rg)}${opt('1','全员恢复',cfg.rg==1)}${opt('2','只恢复劣势玩家',cfg.rg==2)}</select></label>
   ${cfg.mode==='general'?`<label for="rs">劣势救援（周期同定期恢复）<select id="rs">${opt('0','关',!cfg.rs)}${opt('1','开：劣势玩家该阶段多抽 1 张在野牌',!!cfg.rs)}</select></label>`:''}
   ${(cfg.mode==='general'?(cfg.rg||cfg.rs):cfg.rg)?(cfg.mode==='general'?`<label for="rgg">周期：每几个阶段开始时触发（3–10，如 5 即第 5、10… 阶段开始时）。恢复为大将恢复 1 血，满血无恢复；大将初始血量为 1 点时，劣势恢复与劣势救援都不生效<input id="rgg" type="number" min="3" max="10" value="${cfg.rgG}"></label>`:`<label for="rn">每几个阶段结束后，幸存玩家 HP +1（兵力 +1000；1–5，不超过 HP 上限）<input id="rn" type="number" min="1" max="5" value="${cfg.rgN}"></label>`):''}
-  ${cfg.mode==='general'?'':`<label for="hp">初始 HP（1–50）<input id="hp" type="number" min="1" max="50" value="${cfg.hp}"><span class="mute">回复 HP 的上限是初始 HP 的两倍。</span></label>`}
   <h3>玩家与 AI 名字（留空用默认名）</h3>${nmH}
-  <button class="main" data-a="start">发牌开局</button>
+  </div></details>
+  <button class="main hm-go" data-a="start">发牌开局</button>
   <span class="mute">AI 在红营间谍和明战模式下只做随机合法出牌；谍报战略模式下，AI 会用谍报并依情报模拟选牌（只看本回合，不做长远规划）。明战模式公开的是随机抽出的手牌。</span></div>
-  <div class="panel form"><h2>模拟模式</h2><span class="mute">自己摆出场面和牌，直接看结算结果。适合学规则，也能辅助线下用真牌玩。</span><button data-a="sim">进入模拟模式</button></div>
-  <details class="panel"><summary>规则摘要</summary>${RULES}</details>`;
+  </div>`;
 }
 const passHTML=(p,t)=>`<div class="panel pass"><h2>请把手机交给 ${p.name}</h2><p class="mute">${t}。其他人请先移开视线。</p><div class="row"><button class="main" data-a="ready">我是 ${p.name}，开始</button></div></div>`;
 function intelBody(vid,onlyNow){
@@ -1642,6 +1757,7 @@ function render(){
   const open=[...app.querySelectorAll('details[open]')].map(d=>d.id);
   app.innerHTML=screen==='sim'?simHTML():screen==='game'&&G?gameHTML():setupHTML();
   open.forEach(id=>{const d=id&&document.getElementById(id);if(d)d.open=true});
+  document.body.classList.toggle('hmb',screen==='setup');
   document.body.classList.toggle('ovl',!!(G&&screen==='game'&&!G.gen&&(G.result?G.used:G.strong).type==='overlord'));
   if(FXQ.length)playFx(FXQ.splice(0));
   if(NET.role==='host')bcast();
@@ -1650,7 +1766,7 @@ function readSetup(){
   const g=id=>document.getElementById(id), n=+g('n').value, names=[];
   const gv=(id,d)=>{const e=g(id);return e?e.value:d};
   for(let i=0;i<6;i++){const e=g('nm'+i);names[i]=e?e.value:(cfg.names[i]||'')}
-  return{n,h:+g('h').value,mode:g('mode').value,openN:Math.min(9,Math.max(0,parseInt(gv('on',cfg.openN))||0)),sound:g('snd').value==='1',spyN:Math.min(10,Math.max(1,parseInt(gv('sp',cfg.spyN))||3)),hp:Math.min(50,Math.max(1,parseInt(gv('hp',cfg.hp))||5)),troops:gv('tr',cfg.troops?'1':'0')==='1',firstN:Math.min(7,Math.max(3,parseInt(gv('fn',cfg.firstN))||3)),capN:7,genHp:Math.min(3,Math.max(1,parseInt(gv('gh',cfg.genHp))||1)),team:gv('tm',cfg.team?'1':'0')==='1'&&(n===4||n===6),ally:gv('al',cfg.ally?'1':'0')==='1',tmc:+gv('tc',cfg.tmc||0)||0,rg:+gv('rg',cfg.rg||0)||0,rs:gv('rs',cfg.rs?'1':'0')==='1',rgN:Math.min(5,Math.max(1,parseInt(gv('rn',cfg.rgN))||1)),rgG:Math.min(10,Math.max(3,parseInt(gv('rgg',cfg.rgG))||5)),names};
+  return{n,h:+g('h').value,mode:g('mode').value,openN:Math.min(9,Math.max(0,parseInt(gv('on',cfg.openN))||0)),sound:gv('snd',cfg.sound===false?'0':'1')==='1',spyN:Math.min(10,Math.max(1,parseInt(gv('sp',cfg.spyN))||3)),hp:Math.min(50,Math.max(1,parseInt(gv('hp',cfg.hp))||5)),troops:gv('tr',cfg.troops?'1':'0')==='1',firstN:Math.min(7,Math.max(3,parseInt(gv('fn',cfg.firstN))||3)),capN:7,genHp:Math.min(3,Math.max(1,parseInt(gv('gh',cfg.genHp))||1)),team:gv('tm',cfg.team?'1':'0')==='1'&&(n===4||n===6),ally:gv('al',cfg.ally?'1':'0')==='1',tmc:+gv('tc',cfg.tmc||0)||0,rg:+gv('rg',cfg.rg||0)||0,rs:gv('rs',cfg.rs?'1':'0')==='1',rgN:Math.min(5,Math.max(1,parseInt(gv('rn',cfg.rgN))||1)),rgG:Math.min(10,Math.max(3,parseInt(gv('rgg',cfg.rgG))||5)),names};
 }
 document.addEventListener('change',e=>{
   if(screen==='setup'&&document.getElementById('n')){
@@ -1712,6 +1828,16 @@ function doAct(a,v){
     start();
   }
   else if(a==='snd'){cfg.sound=!cfg.sound;save();if(cfg.sound)chime()}
+  else if(a==='sp')goSP(v);
+  else if(a==='gt')GT=v;
+  else if(a==='trtog'){cfg.troops=!cfg.troops;save()}
+  else if(a==='preset'){applyPreset(v)}
+  else if(a==='pickmode'){
+    if(v==='general'){cfg.mode='general';cfg.team=false}
+    else{if(cfg.mode==='general')cfg.mode='spy';cfg.team=v==='team';if(v==='team'&&cfg.n!==4&&cfg.n!==6)cfg.n=4}
+    cfg.h=Math.min(cfg.h,cfg.n);
+    if(FIRST&&!window.__fp){window.__fp=1;applyPreset('novice')}
+    save();goSP('opts')}
   else if(a==='sim')screen='sim';
   else if(a==='simback')screen=G?'game':'setup';
   else if(a==='simtab')S.tab=v;
@@ -1812,6 +1938,7 @@ if(!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standa
   sync();document.body.appendChild(b);document.body.appendChild(tip);
   window.addEventListener('beforeunload',e=>{if(typeof G!=='undefined'&&G&&!G.over&&(G.phase||'')){e.preventDefault();e.returnValue='';return ''}});
 }
+window.addEventListener('popstate',e=>{if(screen==='setup'&&!NET.role){SP=(e.state&&e.state.sp)||'home';render()}});
 {const m=/#j=(.+)$/.exec(location.hash);if(m){NET.role='guest';NET.inVal=m[1];G=null;screen='setup'}}
 render();
 </script>
