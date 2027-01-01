@@ -531,6 +531,7 @@ function regen(done){
   log('【'+(G.rgm===2?'劣势恢复':'定期恢复')+'】第 '+done+(G.gen?' 阶段开始时，':' 阶段结束，')+(G.gen?'大将血量':cfg.troops?'兵力':'HP')+'恢复：'+(m.length?m.join('、')+(G.gen?' 各 1 点':cfg.troops?' 各 +1000':' 各 +1'):'无人需要恢复')+'。');
 }
 function newRound(){
+  if(G.gen&&G.kb&&G.kb.length)applyKb();
   if(G.teams){allyCheck();if(allyEligible())return startAlly()}
   G.phase='pick';G.plays=[];G.result=null;G.revealed=false;G.suitQueue=[];G.spyLog=[];G.spyDone={};view.sel=null;view.suit=null;view.spyUI=false;view.spyT=[];
   if(G.keepSig)G.keepSig=0;else resetSig();
@@ -754,7 +755,7 @@ function lateSuit(s){
   save();
 }
 function settle(){
-  if(G.gen)return settleGen();
+  if(G.gen){if(!G.kDone){const KL=kanpoList();if(KL.length)return startGuess(KL)}return settleGen()}
   const before=alive(), P=G.plays, hp=P.map(p=>G.players[p.id].hp);
   const res=resolveRound(P,before,hp);
   res.heal=res.heal||{};
@@ -771,6 +772,7 @@ function settle(){
     if(gain<res.heal[id])res.notes.push(G.players[id].name+' 的 HP 已达上限 '+G.maxHp+'，只回复 '+gain+' HP。');
     res.heal[id]=gain;G.players[id].hp+=gain;
   }
+  G.seen=G.seen||{};P.forEach(p=>{G.seen[p.card.u]=p.id});
   P.forEach(p=>G.disc.push({round:G.round,who:G.players[p.id].name,card:p.card,suit:p.suit,win:res.winners.includes(p.id)}));
   const names=ids=>ids.map(i=>G.players[i].name).join('、');
   res.fallen=before.filter(p=>p.hp<=0).map(p=>p.id);
@@ -900,11 +902,90 @@ function gAiPlay(p){
   if(card.joker&&preSuit(p.id))play.suit=jokerSuits(card)[rnd(2)];
   return play;
 }
+const keyCard=k=>k[0]==='J'?{joker:k[1]}:{suit:k[0],rank:+k.slice(1)};
+const keyTxt=k=>cardTxt(keyCard(k));
+const validKey=k=>/^([SHCD](1[0-3]|[1-9])|J[BR])$/.test(k);
+function genRes(P,n){
+  return duelMode()?resolveDuel(P,NONE,P.map(()=>9)):G.teams?resolveTeam(P,NONE,{lastTwo:n===2,gen:true,isGen:pl=>pl.card.u===G.players[pl.id].genU,isOwn:pl=>pl.card.u===G.players[pl.id].genU||pl.card.u===G.players[pl.id].depU,teamName:tName},teamOf):resolveMulti(P,NONE,{lastTwo:n===2});
+}
+function remCards(p){const pl=G.plays.find(x=>x.id===p.id);return [pl.card].concat(p.roster.map(u=>p.hand.find(c=>c.u===u)).filter(Boolean))}
+function kLoses(P,gid){
+  P=P.slice().sort((a,b)=>a.id-b.id);const r=genRes(P,P.length);
+  const lose=P.filter(x=>(r.damage[x.id]||0)>0);
+  return lose.length<P.length&&(r.damage[gid]||0)>0;
+}
+const sufOpts=c=>c.joker?jokerSuits(c):[c.suit];
+function kPool(f){
+  const out=[];
+  if(f.genC){const c=f.hand.find(x=>x.u===f.genU);if(c)out.push(ckey(c))}
+  if(f.depC&&gDepAlive(f)){const c=f.hand.find(x=>x.u===f.depU);if(c)out.push(ckey(c))}
+  f.hand.forEach(c=>{if(G.seen&&G.seen[c.u]===f.id&&!out.includes(ckey(c)))out.push(ckey(c))});
+  return out;
+}
+function kanpoList(){
+  if(!G.gen)return [];
+  const A=alive(),out=[];
+  const lone=g=>{const pl=G.plays.find(x=>x.id===g.id);return !!pl&&g.gHp===1&&pl.card.u===g.genU};
+  const pl=g=>G.plays.find(x=>x.id===g.id);
+  if(A.length===2){
+    A.forEach(g=>{
+      if(!lone(g))return;const o=A.find(x=>x.id!==g.id);
+      if(remCards(o).every(c=>sufOpts(c).some(sx=>kLoses([pl(g),{id:o.id,card:c,suit:sx}],g.id))))out.push({id:g.id,foes:[o.id],n:1,pool:{[o.id]:kPool(o)}});
+    });
+  }else if(A.length===3&&G.teams){
+    const E=Object.values(effTeams());
+    if(E.length===2){
+      const one=E.find(t=>t.length===1),two=E.find(t=>t.length===2);
+      if(one&&two&&lone(one[0])){
+        const g=one[0],[x,y]=two;
+        if(remCards(x).every(cx=>remCards(y).every(cy=>sufOpts(cx).some(sx=>sufOpts(cy).some(sy=>kLoses([pl(g),{id:x.id,card:cx,suit:sx},{id:y.id,card:cy,suit:sy}],g.id))))))
+          out.push({id:g.id,foes:[x.id,y.id],n:2,pool:{[x.id]:kPool(x),[y.id]:kPool(y)}});
+      }
+    }
+  }
+  return out;
+}
+function aiGuess(K){
+  const all=[];SUITS.forEach(su=>{for(let r=1;r<=13;r++)all.push(su+r)});all.push('JB','JR');
+  const mine=G.players[K.id].hand.map(ckey),pick=[];
+  K.foes.forEach(f=>{
+    let pool=(K.pool[f]||[]).filter(k=>!pick.includes(k));
+    if(!pool.length)pool=all.filter(k=>!pick.includes(k)&&!mine.includes(k));
+    pick.push(pool[rnd(pool.length)]);
+  });
+  return pick;
+}
+function startGuess(KL){
+  G.kq=KL;G.kguess={};
+  KL.filter(x=>x.id>=G.h).forEach(x=>{G.kguess[x.id]=aiGuess(x)});
+  G.queue=KL.filter(x=>x.id<G.h).map(x=>x.id);
+  if(!G.queue.length)return finishGuess();
+  G.phase='gguess';G.revealed=false;view.kl=[];view.kg={};setPass(G.h>1);save();
+}
+function finishGuess(){G.kDone=true;G.queue=[];G.revealed=true;settle()}
+function applyKb(){
+  const L=G.kb||[];G.kb=[];
+  L.forEach(id=>{
+    const p=G.players[id];if(p.hp<=0)return;const m=[];
+    if(p.gHp<p.gMax){p.gHp++;m.push('大将恢复 1 点血')}
+    if(p.hand.length<7){const got=gDraw(p,1);if(got.length){p.recruit=(p.recruit||[]).concat(got.map(c=>c.u));m.push('登用 1 名在野武将')}}
+    log('【看破奖励】'+p.name+'：'+(m.join('，')||'已达上限，没有可恢复的'));
+    pushFx({local:[{id,txt:'+1',k:'heal'}],snd:'heal',ms:0});
+  });
+}
 function settleGen(){
   const before=alive(),P=G.plays;
-  const res=duelMode()?resolveDuel(P,NONE,P.map(()=>9)):G.teams?resolveTeam(P,NONE,{lastTwo:before.length===2,gen:true,isGen:pl=>pl.card.u===G.players[pl.id].genU,isOwn:pl=>pl.card.u===G.players[pl.id].genU||pl.card.u===G.players[pl.id].depU,teamName:tName},teamOf):resolveMulti(P,NONE,{lastTwo:before.length===2});
+  let P2=P;const kn=[];
+  if(G.kguess){Object.entries(G.kguess).forEach(([gid,keys])=>{const K=G.kq.find(x=>x.id===+gid);if(!K)return;const left=keys.slice(),hit=[];K.foes.forEach(f=>{const pl=P.find(x=>x.id===f),i=pl?left.indexOf(ckey(pl.card)):-1;if(i>=0){left.splice(i,1);hit.push(f)}});kn.push({id:+gid,K,hit})})}
+  const voided=[].concat(...kn.map(x=>x.hit));if(voided.length)P2=P.filter(p=>!voided.includes(p.id));
+  const res=P2.length<2?{winners:[],damage:{},notes:[],pairKill:null,guard:null}:genRes(P2,before.length);
   let lose=P.filter(p=>(res.damage[p.id]||0)>0).map(p=>p.id);
   const notes=res.notes.filter(n=>!/HP|强势|霸王|先亮/.test(n));
+  kn.forEach(x=>{const g=G.players[x.id].name,fn=x.hit.map(i=>G.players[i].name);
+    if(x.hit.length===x.K.n)notes.push('【看破】'+g+' 猜中了 '+fn.join('、')+' 的牌（'+G.kguess[x.id].map(keyTxt).join('、')+'），大将成功抵御了攻击。');
+    else if(x.hit.length)notes.push('【看破】'+g+' 猜中了 '+fn.join('、')+' 的牌，那张牌失效；其余的牌和大将按平时规矩结算。');
+    else notes.push('【看破】'+g+' 猜了 '+G.kguess[x.id].map(keyTxt).join('、')+'，全部落空，按平时规矩结算。')});
+  if(voided.length)pushFx({t:'看破',s:kn.filter(x=>x.hit.length).map(x=>G.players[x.id].name).join('、')+' 看破了对手的牌',cls:'ov',snd:'ov',ms:1500});
   if(lose.length===before.length){lose=[];res.draw=true;res.winners=[];res.pairKill=null;res.guard=null;notes.push('本回合所有人的牌都会阵亡：本回合平局，无人阵亡。')}
   if(res.guard!=null&&!res.draw)notes.push(G.players[res.guard].name+' 的队友 '+G.players[res.winners[0]].name+' 是唯一赢家：同伴护航，'+G.players[res.guard].name+' 的牌不阵亡。');
   if(res.pairKill!=null&&!res.draw)pushFx({t:'双将杀',s:teamNames(res.pairKill)+' 对子获胜',cls:'ov',snd:'pk',ms:1700});
@@ -923,6 +1004,7 @@ function settleGen(){
     if(pl.card.u===p.genU){p.hp=0;G.dead.push(...p.hand);p.hand=[];res.fallen.push(id)}
   });
   res.dead=lose.filter(i=>!survive.includes(i));
+  kn.filter(x=>x.hit.length&&G.players[x.id].hp>0).forEach(x=>{G.kb=(G.kb||[]).concat(x.id);notes.push('【看破奖励】'+G.players[x.id].name+' 的大将没有阵亡：下回合开始时恢复 1 点血并多抽 1 张在野牌。')});
   if(res.pairKill!=null&&!res.draw){
     const out=[],inn=[];
     res.winners.forEach(id=>{
@@ -934,9 +1016,10 @@ function settleGen(){
     });
     out.forEach(c=>G.unused.splice(rnd(G.unused.length+1),0,c));
   }
+  G.seen=G.seen||{};P.forEach(p=>{G.seen[p.card.u]=p.id});
   P.forEach(p=>G.disc.push({round:G.round,who:G.players[p.id].name,card:p.card,suit:p.suit,win:res.winners.includes(p.id),dead:res.dead.includes(p.id)}));
   const names=ids=>ids.map(i=>G.players[i].name).join('、');
-  G.leader=null;G.used=NONE;G.strong=NONE;G.result=res;
+  G.leader=null;G.used=NONE;G.strong=NONE;G.result=res;G.kDone=false;G.kguess=null;G.kq=null;
   hitFx(res);
   log(`第${G.stage}阶段第${G.round}回合｜`+P.map(p=>G.players[p.id].name+' '+label(p.card,p.card.joker?p.suit:null)).join('；')
     +`｜${res.draw?'平局':res.winners.length?'胜：'+names(res.winners):'无胜者'}`
@@ -956,6 +1039,7 @@ function genOpt(p,c,i,live){
   else if(ph==='gswap'){o.button=live&&canSwap(p,c);o.idle=!o.button;o.sel=view.sel===i}
   else if(ph==='gdep'){o.button=live&&!c.joker&&c.u!==p.genU;o.idle=!o.button;o.sel=view.sel===i;o.tag=c.u===p.genU?'大将':c.u===p.depU&&gDepAlive(p)?'副将':''}
   else if(ph==='groster'){o.button=live;o.act='rostog';o.sel=view.ros.includes(c.u)}
+  else if(ph==='gguess'){o.button=false;o.idle=true}
   else{const ok=p.roster.includes(c.u);o.button=live&&ok;o.idle=!ok;o.sel=view.sel===i}
   return o;
 }
@@ -963,8 +1047,23 @@ const recruitLine=p=>{const rs=(p.recruit||[]).map(u=>p.hand.find(c=>c.u===u)).f
 function genAction(cur){
   if(!cur)return '';
   const ph=G.phase,who=G.h>1?cur.name+'，':'';
-  if(G.pass)return passHTML(cur,ph==='gsetup'?'请秘密选择大将与副将':ph==='gswap'?'阶段整备，可以换将':ph==='gdep'?'可以重新任命副将':'请秘密选择本阶段的出战名单');
+  if(G.pass)return passHTML(cur,ph==='gsetup'?'请秘密选择大将与副将':ph==='gswap'?'阶段整备，可以换将':ph==='gguess'?'看破！请秘密猜牌':ph==='gdep'?'可以重新任命副将':'请秘密选择本阶段的出战名单');
   const c=view.sel!=null?cur.hand[view.sel]:null;
+  if(ph==='gguess'){
+    const K=G.kq.find(x=>x.id===cur.id);if(!K)return '';
+    const kl=view.kl||[],kg=view.kg||{};
+    const SU=['S','H','C','D'],RK=[1,2,3,4,5,6,7,8,9,10,11,12,13];
+    const pool=[].concat(...K.foes.map(f=>(K.pool[f]||[]).map(k=>({k,f})))).filter(x=>!kl.includes(x.k));
+    const cur1=kg.s&&kg.r?kg.s+kg.r:null;
+    return `<div class="panel"><h2 class="dmg">看破</h2>
+      <div class="row mute">${who}你的大将这回合必败。猜 ${K.foes.map(f=>G.players[f].name).join('、')} 本回合出的牌，要猜 ${K.n} 张（猜对的牌会被看破，失效）。猜错就按平时规矩结算。</div>
+      ${pool.length?`<div class="row mute">提示（公开过且没阵亡）：</div><div class="row">${pool.map(x=>`<button data-a="kgpick" data-v="${x.k}" ${kl.length>=K.n?'disabled':''}>${keyTxt(x.k)}<small> ${G.players[x.f].name}</small></button>`).join('')}</div>`:'<div class="row mute">没有公开过的候选牌，可以自己猜。</div>'}
+      <div class="row">${SU.map(x=>`<button data-a="kgs" data-v="${x}" class="${kg.s===x?'main':''}">${SYM[x]}</button>`).join('')}</div>
+      <div class="row">${RK.map(r=>`<button data-a="kgr" data-v="${r}" class="${kg.r===r?'main':''}">${RANK(r)}</button>`).join('')}</div>
+      <div class="row"><button data-a="kgadd" ${cur1&&!kl.includes(cur1)&&kl.length<K.n?'':'disabled'}>猜 ${cur1?keyTxt(cur1):'（先选花色和点数）'}</button><button data-a="kgpick" data-v="JB" ${!kl.includes('JB')&&kl.length<K.n?'':'disabled'}>黑鬼</button><button data-a="kgpick" data-v="JR" ${!kl.includes('JR')&&kl.length<K.n?'':'disabled'}>红鬼</button></div>
+      <div class="row">已猜：${kl.length?kl.map((k,i)=>`<button data-a="kgdel" data-v="${i}">${keyTxt(k)} ✕</button>`).join(''):'无'}</div>
+      <div class="row"><button class="main" data-a="gguessgo" data-v="${kl.join(',')}" ${kl.length===K.n?'':'disabled'}>确认猜牌</button></div></div>`;
+  }
   if(ph==='gsetup'){
     const nm=u=>{const x=u==null?null:cur.hand.find(k=>k.u===u);return x?label(x):'未选'};
     return `<div class="panel"><div class="row mute">${who}从手牌中点选 1 张当大将、1 张当副将（不能是鬼牌）。两人都选好后向所有人公开；大将阵亡即被淘汰。</div>
@@ -1025,6 +1124,7 @@ const RULES=`<ul>
 <li>双将杀：本回合没有强势或霸王花色，且只要不是「两队时有一队只剩 1 人」「三队时有两队各只剩 1 人」，同队两人出点数相同的牌（鬼牌也算对子）则该队获胜，其他队每人扣 1 HP（大将战：其他队出战牌阵亡）。多队都出对子比点数，最大者胜，并列则整回合平局。非大将战：只有赢方对子里的花色可成为下回合强势（出现牌数唯一最多者），并列则没有，且无人先亮牌。大将战：不产生强势；对手任一出战牌是大将则双将杀无效；大将、副将都不能组成己方对子；成功后两张对子牌放回在野，两人各先抽 1 张新牌再放回。</li>
 <li>暗号：同队可每回合发一次固定暗号（联机或队友是 AI 时可用，同机轮流不可用）。</li>
 <li>临时结盟（仅 6 人组队，开局可开关）：两队都只剩 1 人、第三队还有 2 人时，两位孤军回合开始前秘密选择同意或不同意，只公布「成立」或「没成立」；没成立时同一阶段不再问。成立后到本阶段结束（大将战：到下一次可重选副将的阶段前）按同一队处理，第三队每人立刻获得补偿（普通模式 +1 HP，不超上限；大将战：大将受伤则回复 1 点，否则抽 1 张在野牌，手牌满 7 张则可换将）。盟友死亡或第三队被淘汰，同盟立刻解除，之后两人仍互相对战。</li>
+<li>看破（大将战）：1 对 1，或 2 对 1 的那 1 人，大将只剩 1 血、这回合出大将、且对手到这回合为止没打出的牌（含这回合的）无论怎么出都能赢他时，他要猜对手这回合出的牌（2 对 1 要猜 2 张，不分顺序）。猜中的牌失效、不阵亡；全中则大将抵御，猜中一张则大将与另一张按平时规矩结算；猜错照常。大将没阵亡则下回合开始恢复 1 点血并多抽 1 张在野牌。提示候选：对手的大将、副将及出现过且没阵亡的牌，但可以猜任意牌。</li>
 <li>定期恢复（可选）：每隔设定的阶段数，阶段结束时幸存玩家 HP +1（兵力 +1000，不超过 HP 上限）；大将战改为在第 x、2x… 阶段开始时恢复（大将恢复 1 点血，满血无恢复）。可选「只恢复劣势玩家」：个人战为血最少者（全相同则全员）；组队时全员健在恢复血最少者，一队 2 人另一队 1 人则只恢复 1 人队，三队 2/1/1 恢复两个 1 人队，三队各 1 人同个人战。大将战另有「劣势救援」：对象改按手牌数判定（手牌最少者；规则同上，全相同则全员），在补牌（该阶段开始前）时多抽 1 张在野牌。触发时会写在回合结算信息里。大将初始血量为 1 点时两者都不生效。</li>
 <li>显示选项：可把 HP 显示成兵力（1 HP = 1000 兵力），只改显示。</li></ul>`;
 const opt=(v,l,sel)=>`<option value="${v}" ${sel?'selected':''}>${l}</option>`;
@@ -1052,9 +1152,9 @@ function netPanel(){
   return h+'</div>';
 }
 function setupHTML(){
-  if(NET.role==='guest')return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.51 座位分队+回血测试版</span></div>${netPanel()}`;
+  if(NET.role==='guest')return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.60 看破测试版</span></div>${netPanel()}`;
   const nmH=Array.from({length:cfg.n},(_,i)=>{const h=Math.min(cfg.h,cfg.n);return `<label for="nm${i}">${i<h?'真人':'AI'} 座位 ${i+1} 的名字<input id="nm${i}" type="text" maxlength="8" placeholder="${defName(i,h)}" value="${(cfg.names[i]||'').replace(/"/g,'&quot;')}"></label>`}).join('');
-  return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.51 座位分队+回血测试版</span></div>
+  return `<div class="top"><h1>猜心三国扑克</h1><span class="mute">v0.60 看破测试版</span></div>
   ${netPanel()}
   <div class="panel form"><h2>开局设置</h2>
   <label for="n">总人数<select id="n">${[2,3,4,5,6].map(n=>opt(n,n===2?'2 人（决斗模式）':n+' 人',n===cfg.n)).join('')}</select></label>
@@ -1129,7 +1229,7 @@ function nextOnline(){
 }
 function gameHTML(){
   const on=ONL(),r=G.result,duel=preAll(),solo=G.h===1,spy=G.mode==='spy';
-  const cur=['pick','gsetup','gswap','groster','gdep','ally'].includes(G.phase)&&G.queue.length?(on?(G.queue.includes(NET.seat)?G.players[NET.seat]:null):G.players[G.queue[0]]):null;
+  const cur=['pick','gsetup','gswap','groster','gdep','ally','gguess'].includes(G.phase)&&G.queue.length?(on?(G.queue.includes(NET.seat)?G.players[NET.seat]:null):G.players[G.queue[0]]):null;
   const sq=G.phase==='suit'?G.players[G.suitQueue[0]]:null;
   const shownStrong=r?G.used:G.strong;
   const vid=on?NET.seat:(solo?0:(cur&&!G.pass?cur.id:null));
@@ -1326,6 +1426,7 @@ function viewFor(seat){
   if(g.unused)g.unused=g.unused.map(hid);
   g.intel=g.intel&&g.intel[seat]?{[seat]:g.intel[seat]}:{};
   g.sig=g.teams?Object.fromEntries(Object.entries(g.sig||{}).filter(([k])=>+k===seat||+k===mateOf(seat))):{};
+  if(g.kguess)g.kguess=Object.fromEntries(Object.entries(g.kguess).filter(([k])=>+k===seat));
   if(g.allyV)g.allyV=Object.fromEntries(Object.entries(g.allyV).filter(([k])=>+k===seat));
   g.log=g.log.slice(0,80);
   return g;
@@ -1351,8 +1452,8 @@ function onHostMsg(slot,m){
     render();
   }
 }
-const REMOTE=new Set(['allyvote','sig','commit','late','next','spygo','gconf','gros','gswapgo','gskip','gdepset','gdepkeep']);
-const LOCALUI=new Set(['pick','suit','setg','setd','rostog','spyt','spyopen','snd']);
+const REMOTE=new Set(['gguessgo','allyvote','sig','commit','late','next','spygo','gconf','gros','gswapgo','gskip','gdepset','gdepkeep']);
+const LOCALUI=new Set(['kgs','kgr','kgadd','kgdel','kgpick','pick','suit','setg','setd','rostog','spyt','spyopen','snd']);
 function gAct(a,v){
   if(REMOTE.has(a)){if(NET.dc&&NET.dc.readyState==='open')NET.dc.send(JSON.stringify({t:'act',a,v,view:{sel:view.sel,suit:view.suit,spyT:view.spyT,g:view.g,ros:view.ros}}))}
   else if(LOCALUI.has(a))doAct(a,v);
@@ -1595,13 +1696,13 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,v=b.dataset.v;
   if(a!=='quit')view.confirmNew=false;
-  if(['pick','rostog','setg','setd','suit','spyt','spyopen'].includes(a))sfx('tap');
-  else if(['allyvote','commit','gconf','gros','gswapgo','gskip','gdepset','gdepkeep','late','spygo','ready','next'].includes(a))sfx('ok');
+  if(['pick','rostog','setg','setd','suit','spyt','spyopen','kgs','kgr','kgadd','kgdel','kgpick'].includes(a))sfx('tap');
+  else if(['gguessgo','allyvote','commit','gconf','gros','gswapgo','gskip','gdepset','gdepkeep','late','spygo','ready','next'].includes(a))sfx('ok');
   if(NET.role==='guest'&&NET.started){gAct(a,v);render();return}
   doAct(a,v);render();
 });
-const PHASEOF={allyvote:['ally'],sig:['pick','groster'],commit:['pick'],spygo:['pick'],late:['suit'],setg:['gsetup'],setd:['gsetup'],gconf:['gsetup'],rostog:['groster'],gros:['groster'],gswapgo:['gswap'],gskip:['gswap'],gdepset:['gdep'],gdepkeep:['gdep'],next:['result']};
-const NEEDQ=['allyvote','sig','commit','setg','setd','gconf','rostog','gros','gswapgo','gskip','gdepset','gdepkeep','spygo'];
+const PHASEOF={gguessgo:['gguess'],allyvote:['ally'],sig:['pick','groster'],commit:['pick'],spygo:['pick'],late:['suit'],setg:['gsetup'],setd:['gsetup'],gconf:['gsetup'],rostog:['groster'],gros:['groster'],gswapgo:['gswap'],gskip:['gswap'],gdepset:['gdep'],gdepkeep:['gdep'],next:['result']};
+const NEEDQ=['gguessgo','allyvote','sig','commit','setg','setd','gconf','rostog','gros','gswapgo','gskip','gdepset','gdepkeep','spygo'];
 function doAct(a,v){
   if(ONL()&&NEEDQ.includes(a)&&!G.queue.includes(qid()))return;
   if(ONL()&&PHASEOF[a]&&!PHASEOF[a].includes(G.phase))return;
@@ -1647,6 +1748,13 @@ function doAct(a,v){
     }
   }
   else if(a==='gskip')gAdv(gSwapNext);
+  else if(a==='kgs'){view.kg=view.kg||{};view.kg.s=v}
+  else if(a==='kgr'){view.kg=view.kg||{};view.kg.r=+v}
+  else if(a==='kgadd'){const kg=view.kg||{};view.kl=view.kl||[];const k=kg.s&&kg.r?kg.s+kg.r:null;if(k&&!view.kl.includes(k)){view.kl.push(k);view.kg={}}}
+  else if(a==='kgpick'){view.kl=view.kl||[];if(!view.kl.includes(v))view.kl.push(v)}
+  else if(a==='kgdel'){view.kl=view.kl||[];view.kl.splice(+v,1)}
+  else if(a==='gguessgo'){const id=qid();if(G.phase==='gguess'&&G.queue.includes(id)){const K=G.kq.find(x=>x.id===id),keys=String(v||'').split(',').filter(Boolean);
+    if(K&&keys.length===K.n&&new Set(keys).size===keys.length&&keys.every(validKey)){G.kguess[id]=keys;qdone(id);view.kl=[];view.kg={};if(G.queue.length)setPass(G.h>1);else finishGuess();save()}}}
   else if(a==='gdepset'){const p=G.players[qid()],c=p.hand[view.sel];if(c&&!c.joker&&c.u!==p.genU){p.depU=c.u;p.depC=Object.assign({},c);log(p.name+' 重新任命副将：'+label(c));gAdv(gRosterPhase)}}
   else if(a==='gdepkeep'){const p=G.players[qid()];if(gDepAlive(p))gAdv(gRosterPhase)}
   else if(a==='allyvote'){const id=qid();if(G.phase==='ally'&&G.queue.includes(id)){G.allyV[id]=+v?1:0;qdone(id);if(G.queue.length)setPass(G.h>1);else finishAlly();save()}}
